@@ -239,8 +239,9 @@
           <%= stakeholder_address %><br>
           Mobile.No- <%= stakeholder_contact %>.
         </td>
-        <td class="po-meta-right-label"><%= quotation_proposal.work_order? ? "W.O." : "P.O." %> /Dispatch No. <%= stakeholder_code %>/</td>
-        <td colspan="2" class="po-meta-right-value">/<%= purchase_order_year_label %></td>
+        <td class="po-meta-right-label"><%= quotation_proposal.work_order? ? "W.O." : "P.O." %> /Dispatch No.</td>
+        <%# Same number as the PO page header: ASA/PO/62/2026-27. %>
+        <td colspan="2" class="po-meta-right-value"><%= stakeholder_code %>/<%= quotation_proposal.order_document_short %>/<%= quotation_proposal.id %>/<%= purchase_order_year_label %></td>
       </tr>
       <tr>
         <td class="po-meta-right-label">Date</td>
