@@ -1,0 +1,94 @@
+require "test_helper"
+
+# PAPL server: HIDDEN_VENDOR_STAKEHOLDERS=ASA and VENDORS_BY_STAKEHOLDER=true.
+# ASA server: neither is set, so every approved vendor shows as before.
+class VendorStakeholderVisibilityTest < ActionDispatch::IntegrationTest
+  include Devise::Test::IntegrationHelpers
+
+  self.fixture_table_names = []
+
+  setup do
+    @asa = StakeholderCategory.create!(name: "ASA")
+    @papl = StakeholderCategory.create!(name: "PAPL")
+    @pgpl = StakeholderCategory.create!(name: "PGPL")
+    state = State.create!(name: "Vis State", code: "VS")
+    district = District.create!(name: "Vis District", state: state)
+    @block = Block.create!(name: "Vis Block", district: district)
+    @admin = employee("Vis Admin", "VIS-ADM", @papl, "Admin")
+    @papl_maker = employee("Papl Maker", "VIS-PAPL", @papl, "User")
+    @pgpl_maker = employee("Pgpl Maker", "VIS-PGPL", @pgpl, "User")
+    [@papl, @pgpl].each do |stakeholder|
+      %w[vendor_registration vendor_registration_list vendor_registration_main].each do |menu|
+        MenuPermission.create!(stakeholder_category: stakeholder, designation: "Maker", menu_identifier: menu, can_view: true)
+      end
+    end
+    @asa_vendor = vendor("ASA Seeds Vendor", @asa)
+    @papl_vendor = vendor("PAPL Agro Vendor", @papl)
+    @pgpl_vendor = vendor("PGPL Green Vendor", @pgpl)
+  end
+
+  teardown do
+    ENV.delete("HIDDEN_VENDOR_STAKEHOLDERS")
+    ENV.delete("VENDORS_BY_STAKEHOLDER")
+  end
+
+  test "ASA server (no settings): every approved vendor shows as before" do
+    sign_in user_for(@papl_maker)
+    get list_vendor_registrations_url
+    assert_response :success
+    %w[ASA\ Seeds\ Vendor PAPL\ Agro\ Vendor PGPL\ Green\ Vendor].each { |name| assert_match name, response.body }
+    get vendor_registration_url(@asa_vendor)
+    assert_response :success
+  end
+
+  test "PAPL server: each login sees its own stakeholder's vendors, ASA never" do
+    ENV["HIDDEN_VENDOR_STAKEHOLDERS"] = "ASA"
+    ENV["VENDORS_BY_STAKEHOLDER"] = "true"
+
+    sign_in user_for(@papl_maker)
+    get list_vendor_registrations_url
+    assert_match "PAPL Agro Vendor", response.body
+    assert_no_match "PGPL Green Vendor", response.body
+    assert_no_match "ASA Seeds Vendor", response.body
+    sign_out :user
+
+    sign_in user_for(@pgpl_maker)
+    get list_vendor_registrations_url
+    assert_match "PGPL Green Vendor", response.body
+    assert_no_match "PAPL Agro Vendor", response.body
+    assert_no_match "ASA Seeds Vendor", response.body
+    sign_out :user
+
+    sign_in user_for(@admin)
+    get list_vendor_registrations_url
+    assert_match "PAPL Agro Vendor", response.body
+    assert_match "PGPL Green Vendor", response.body
+    assert_no_match "ASA Seeds Vendor", response.body
+    get vendor_registration_url(@asa_vendor)
+    assert_redirected_to list_vendor_registrations_path
+  end
+
+  private
+
+  def employee(name, code, stakeholder, type)
+    EmployeeMaster.create!(name: name, employee_code: code, email_id: "#{code.downcase}@example.com", designation: "Maker",
+                           stakeholder_category: stakeholder, user_type: type)
+  end
+
+  def user_for(employee)
+    User.find_by!(email: employee.email_id)
+  end
+
+  def vendor(name, stakeholder)
+    record = VendorRegistration.new(vendor_name: name, firm_name: name, mobile_no: "9#{rand(100_000_000..999_999_999)}", stakeholder_category: stakeholder,
+                                    state: @block.district.state, district: @block.district, block: @block, user: user_for(@admin),
+                                    submitted_at: Time.current, submitted_ip: "127.0.0.1", address: "Addr", pan_no: "ABCDE1234F")
+    record.save!(validate: false)
+    theme = Theme.create!(name: "#{name} Theme", stakeholder_category: stakeholder)
+    channel = ApprovalChannel.new(approval_type: "Sequential", form_name: "Vendor Registration", stakeholder_category: stakeholder, theme: theme)
+    channel.approval_channel_steps.build(current_action: "Approve", previous_action: "NA", step_number: 1, to_responsible_user: @admin)
+    channel.save!
+    ApprovalRequest.create!(approval_channel: channel, approvable: record, form_name: "Vendor Registration", status: "approved", current_level: 1)
+    record
+  end
+end

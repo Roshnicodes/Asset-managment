@@ -22,7 +22,7 @@ class VendorRegistrationsController < ApplicationController
     )
 
     # Unregistered vendors of quotations up to 50K are not registrations yet.
-    base_scope = base_scope.registered
+    base_scope = base_scope.registered.visible_in_app
 
     if admin_user?
       @vendor_registrations = base_scope.order(created_at: :desc)
@@ -43,7 +43,7 @@ class VendorRegistrationsController < ApplicationController
       :district,
       :block,
       approval_request: :approval_steps
-    )
+    ).visible_in_app
 
     if admin_user?
       @vendor_registrations = base_scope.joins(:approval_request).distinct.order(created_at: :desc)
@@ -100,6 +100,10 @@ class VendorRegistrationsController < ApplicationController
 
   # GET /vendor_registrations/1 or /vendor_registrations/1.json
   def show
+    if @vendor_registration.hidden_in_app?
+      redirect_to list_vendor_registrations_path, alert: "This vendor registration is not available in this application."
+      return
+    end
     @vendor_registration.approval_request&.ensure_channel_steps_synced!
   end
 
@@ -202,7 +206,7 @@ class VendorRegistrationsController < ApplicationController
     # registered them, so they are listed and viewable for all logins.
     # Vendors still in approval stay with their maker and the approvers.
     def approved_vendor_ids
-      VendorRegistration.joins(:approval_request)
+      VendorRegistration.for_viewer_stakeholder(vendor_viewer_stakeholder_id).joins(:approval_request)
         .where(approval_requests: { status: "approved" })
         .select(:id)
     end

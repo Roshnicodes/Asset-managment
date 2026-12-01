@@ -141,6 +141,14 @@ class ApplicationController < ActionController::Base
     current_user.admin? || current_employee_master&.user_type.to_s.strip.casecmp("Admin").zero?
   end
 
+  # The stakeholder whose vendors this login sees (PAPL: VENDORS_BY_STAKEHOLDER);
+  # nil for an admin, who sees every vendor that is not hidden.
+  def vendor_viewer_stakeholder_id
+    return if admin_user?
+
+    current_employee_master&.stakeholder_category_id
+  end
+
   def current_approval_employee_ids
     return @current_approval_employee_ids if defined?(@current_approval_employee_ids)
 
