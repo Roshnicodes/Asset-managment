@@ -64,6 +64,20 @@ class ApprovalRequest < ApplicationRecord
 
   scope :active_workflow, -> { where.not(status: %w[approved rejected]) }
 
+  # HIDDEN_VENDOR_STAKEHOLDERS (e.g. ASA on PAPL): approvals of that
+  # stakeholder's vendors, quotations and agreements are not shown. Empty
+  # (as on ASA): every approval shows.
+  scope :visible_in_app, lambda {
+    names = VendorRegistration.hidden_stakeholder_names
+    next all if names.empty?
+
+    hidden_ids = StakeholderCategory.where("LOWER(TRIM(name)) IN (?)", names).select(:id)
+    hidden_quotations = QuotationProposal.joins(:theme).where(themes: { stakeholder_category_id: hidden_ids }).select(:id)
+    where.not(approvable_type: "VendorRegistration", approvable_id: VendorRegistration.where(stakeholder_category_id: hidden_ids).select(:id))
+      .where.not(approvable_type: "QuotationProposal", approvable_id: hidden_quotations)
+      .where.not(approvable_type: "QuotationProposalVendor", approvable_id: QuotationProposalVendor.where(quotation_proposal_id: hidden_quotations).select(:id))
+  }
+
   def self.sync_scope!(scope)
     scope.find_each(&:ensure_channel_steps_synced!)
   end

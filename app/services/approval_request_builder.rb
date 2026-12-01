@@ -3,8 +3,10 @@ class ApprovalRequestBuilder
 
   def self.create_for!(record, form_name:)
     # A vendor registration has one approval: the Senior Manager Finance,
-    # whoever sent it (maker or the vendor's own registration link).
-    if form_name == "Vendor Registration"
+    # whoever sent it (maker or the vendor's own registration link). On PAPL
+    # (VENDORS_BY_STAKEHOLDER) a stakeholder without its own Senior Manager
+    # Finance keeps its approval channel, as before.
+    if form_name == "Vendor Registration" && !stakeholder_channel_flow?(record)
       begin
         return create_direct_finance_for_vendor_invitation!(record)
       rescue ActiveRecord::RecordNotFound => error
@@ -79,11 +81,13 @@ class ApprovalRequestBuilder
   end
 
   def self.create_direct_finance_for_vendor_invitation!(record)
+    return create_for!(record, form_name: "Vendor Registration") if stakeholder_channel_flow?(record)
+
     form_name = "Vendor Registration"
     approval_channel = approval_channel_for(record, form_name: form_name) || fallback_approval_channel_for(form_name: form_name)
     raise ActiveRecord::RecordNotFound, "No Vendor Registration approval channel found." unless approval_channel
 
-    finance_approver = direct_vendor_registration_approver!
+    finance_approver = direct_vendor_registration_approver!(record)
 
     approval_request = ApprovalRequest.create!(
       approval_channel: approval_channel,
@@ -220,13 +224,30 @@ class ApprovalRequestBuilder
       .detect { |channel| channel.flow_steps.any? }
   end
 
-  def self.direct_vendor_registration_approver!
+  # PAPL only: the vendor's stakeholder has no Senior Manager Finance of its
+  # own, so its registration follows the approval channel.
+  def self.stakeholder_channel_flow?(record)
+    VendorRegistration.by_stakeholder? && record.try(:stakeholder_category_id).present? &&
+      finance_candidates(record).empty?
+  end
+
+  # Senior Manager Finance employees; on PAPL (VENDORS_BY_STAKEHOLDER) only
+  # those of the vendor's stakeholder. On ASA every one, as before.
+  def self.finance_candidates(record = nil)
     role = DIRECT_VENDOR_REGISTRATION_APPROVER.downcase
-    candidates = EmployeeMaster.where(
+    scope = EmployeeMaster.where(
       "LOWER(designation) = :role OR LOWER(name) = :role OR LOWER(designation) LIKE :role_like OR LOWER(name) LIKE :role_like",
       role: role,
       role_like: "%#{role}%"
-    ).to_a
+    )
+    stakeholder_id = record.try(:stakeholder_category_id)
+    scope = scope.where(stakeholder_category_id: stakeholder_id) if VendorRegistration.by_stakeholder? && stakeholder_id.present?
+    scope.to_a
+  end
+
+  def self.direct_vendor_registration_approver!(record = nil)
+    role = DIRECT_VENDOR_REGISTRATION_APPROVER.downcase
+    candidates = finance_candidates(record)
 
     approver = candidates.min_by do |employee|
       designation = employee.designation.to_s.strip.downcase

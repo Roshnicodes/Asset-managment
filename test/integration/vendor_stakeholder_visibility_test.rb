@@ -68,7 +68,28 @@ class VendorStakeholderVisibilityTest < ActionDispatch::IntegrationTest
     assert_redirected_to list_vendor_registrations_path
   end
 
+  test "My Approvals leaves out ASA's approvals only when ASA is hidden" do
+    asa_pending = pending_request(@asa_vendor)
+    papl_pending = pending_request(@papl_vendor)
+    sign_in user_for(@admin)
+
+    get approval_requests_url(status: "pending")
+    assert_equal [asa_pending, papl_pending].map(&:id).sort, controller.instance_variable_get(:@pending_approval_requests).map(&:id).sort
+
+    ENV["HIDDEN_VENDOR_STAKEHOLDERS"] = "ASA"
+    get approval_requests_url(status: "pending")
+    assert_equal [papl_pending.id], controller.instance_variable_get(:@pending_approval_requests).map(&:id)
+    assert_equal [papl_pending.id], ApprovalRequest.visible_in_app.where(id: [asa_pending.id, papl_pending.id]).pluck(:id)
+  end
+
   private
+
+  def pending_request(vendor)
+    request = vendor.approval_request
+    request.update!(status: "pending")
+    request.approval_steps.create!(employee_master: @admin, level: 1, status: "pending", current_action: "Approve", previous_action: "NA")
+    request
+  end
 
   def employee(name, code, stakeholder, type)
     EmployeeMaster.create!(name: name, employee_code: code, email_id: "#{code.downcase}@example.com", designation: "Maker",
