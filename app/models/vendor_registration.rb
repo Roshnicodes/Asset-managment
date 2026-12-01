@@ -1,4 +1,23 @@
 class VendorRegistration < ApplicationRecord
+
+  # Vendors of these stakeholders are hidden in this app (lists, quotation
+  # vendor choice, dashboard). Set per server, e.g. HIDDEN_VENDOR_STAKEHOLDERS=ASA
+  # on PAPL; empty everywhere else, so nothing is hidden.
+  def self.hidden_stakeholder_names
+    ENV.fetch("HIDDEN_VENDOR_STAKEHOLDERS", "").split(",").map { |name| name.strip.downcase }.reject(&:blank?)
+  end
+
+  scope :visible_in_app, lambda {
+    names = hidden_stakeholder_names
+    next all if names.empty?
+
+    hidden_ids = StakeholderCategory.where("LOWER(TRIM(name)) IN (?)", names).select(:id)
+    where(stakeholder_category_id: nil).or(where.not(stakeholder_category_id: hidden_ids))
+  }
+
+  def hidden_in_app?
+    self.class.hidden_stakeholder_names.include?(stakeholder_category&.name.to_s.strip.downcase)
+  end
   GST_NO_FORMAT = /\A\d{2}[A-Z]{5}\d{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}\z/.freeze
   PAN_NO_FORMAT = /\A[A-Z]{5}\d{4}[A-Z]\z/.freeze
   MOBILE_NO_FORMAT = /\A[6-9]\d{9}\z/.freeze

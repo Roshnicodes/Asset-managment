@@ -1324,7 +1324,7 @@ class QuotationProposalsController < ApplicationController
     @units = Unit.order(:name)
     @products = Product.includes(:theme).order(:name)
     @product_varieties = ProductVariety.includes(product: :theme).order(:name)
-    @vendors = VendorRegistration
+    @vendors = VendorRegistration.visible_in_app
       .includes(:themes, :approval_request)
       .left_joins(:themes)
       .joins(:approval_request)

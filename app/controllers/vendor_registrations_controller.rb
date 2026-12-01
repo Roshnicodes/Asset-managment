@@ -11,7 +11,7 @@ class VendorRegistrationsController < ApplicationController
   def index
     sync_vendor_approval_requests!
 
-    base_scope = VendorRegistration.includes(
+    base_scope = VendorRegistration.visible_in_app.includes(
       :stakeholder_category,
       :registration_type,
       :firm,
@@ -32,7 +32,7 @@ class VendorRegistrationsController < ApplicationController
   def list
     sync_vendor_approval_requests!
 
-    base_scope = VendorRegistration.includes(
+    base_scope = VendorRegistration.visible_in_app.includes(
       :stakeholder_category,
       :registration_type,
       :firm,
@@ -47,7 +47,7 @@ class VendorRegistrationsController < ApplicationController
     else
       own_ids = base_scope.where(user_id: current_user.id).joins(:approval_request).select(:id)
       involved_ids = if current_approval_employee_ids.any?
-        VendorRegistration.joins(approval_request: :approval_steps)
+        VendorRegistration.visible_in_app.joins(approval_request: :approval_steps)
           .where(approval_steps: { employee_master_id: current_approval_employee_ids, status: ApprovalStep::REACHED_STATUSES })
           .select(:id)
       else
@@ -95,6 +95,10 @@ class VendorRegistrationsController < ApplicationController
 
   # GET /vendor_registrations/1 or /vendor_registrations/1.json
   def show
+    if @vendor_registration.hidden_in_app?
+      redirect_to list_vendor_registrations_path, alert: "This vendor registration is not available in this application."
+      return
+    end
     @vendor_registration.approval_request&.ensure_channel_steps_synced!
   end
 
