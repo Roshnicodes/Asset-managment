@@ -1376,7 +1376,7 @@ class QuotationProposalsController < ApplicationController
   end
 
   def quotation_scope
-    QuotationProposal.includes(
+    QuotationProposal.visible_in_app.includes(
       :theme,
       :user,
       :thematic_head,

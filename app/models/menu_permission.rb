@@ -1,4 +1,5 @@
 class MenuPermission < ApplicationRecord
+  include HiddenStakeholder
   belongs_to :stakeholder_category
 
   validates :designation, :menu_identifier, presence: true

@@ -58,7 +58,7 @@ class DashboardController < ApplicationController
 
   # Records the user is responsible for (all records for an admin).
   def quotation_scope
-    @admin ? QuotationProposal.all : QuotationProposal.where(user_id: current_user.id)
+    @admin ? QuotationProposal.visible_in_app : QuotationProposal.visible_in_app.where(user_id: current_user.id)
   end
 
   def vendor_scope

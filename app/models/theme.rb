@@ -1,4 +1,5 @@
 class Theme < ApplicationRecord
+  include HiddenStakeholder
   belongs_to :stakeholder_category, optional: true
   has_many :products, dependent: :restrict_with_error
   has_many :vendor_selection_criteria, dependent: :restrict_with_error

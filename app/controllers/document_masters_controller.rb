@@ -3,7 +3,7 @@ class DocumentMastersController < ApplicationController
 
   # GET /document_masters or /document_masters.json
   def index
-    @document_masters = DocumentMaster.includes(:firm, :stakeholder_category).order(:name)
+    @document_masters = DocumentMaster.visible_in_app.includes(:firm, :stakeholder_category).order(:name)
   end
 
   # GET /document_masters/new

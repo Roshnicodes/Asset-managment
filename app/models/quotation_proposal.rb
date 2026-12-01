@@ -1,4 +1,10 @@
 class QuotationProposal < ApplicationRecord
+  # Quotations of a stakeholder hidden on this server (by their theme).
+  scope :visible_in_app, lambda {
+    next all if HiddenStakeholder.names.empty?
+
+    where(theme_id: nil).or(where.not(theme_id: Theme.where(stakeholder_category_id: HiddenStakeholder.ids_scope).select(:id)))
+  }
   class VendorDispatchError < StandardError; end
   MIN_COMMITTEE_MEMBERS = 3
   REQUIRED_COMMITTEE_LEVELS = [1, 2, 3].freeze

@@ -174,7 +174,7 @@ class ProductVarietiesController < ApplicationController
     end
 
     def product_variety_scope
-      scope = ProductVariety.all
+      scope = ProductVariety.visible_in_app
       return scope if global_product_catalog_admin?
 
       stakeholder_id = current_employee_master&.stakeholder_category_id

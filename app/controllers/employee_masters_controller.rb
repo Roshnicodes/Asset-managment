@@ -5,7 +5,7 @@ class EmployeeMastersController < ApplicationController
   before_action :set_employee_master, only: %i[edit update destroy reset_login_password]
 
   def index
-    employee_masters = EmployeeMaster
+    employee_masters = EmployeeMaster.visible_in_app
       .left_outer_joins(:stakeholder_category, :state, :district, :block)
       .includes(:stakeholder_category, :state, :district, :block)
       .order(:name)
@@ -39,7 +39,7 @@ class EmployeeMastersController < ApplicationController
   end
 
   def export
-    employee_masters = EmployeeMaster.includes(:stakeholder_category, :state, :district, :block).order(:name)
+    employee_masters = EmployeeMaster.visible_in_app.includes(:stakeholder_category, :state, :district, :block).order(:name)
 
     send_data(
       generate_csv(employee_masters),

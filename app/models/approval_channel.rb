@@ -1,4 +1,5 @@
 class ApprovalChannel < ApplicationRecord
+  include HiddenStakeholder
   LegacyFlowStep = Struct.new(:step_number, :previous_action, :current_action, :to_responsible_user, :from_user, keyword_init: true)
 
   belongs_to :stakeholder_category, optional: true

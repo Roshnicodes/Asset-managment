@@ -82,7 +82,41 @@ class VendorStakeholderVisibilityTest < ActionDispatch::IntegrationTest
     assert_equal [papl_pending.id], ApprovalRequest.visible_in_app.where(id: [asa_pending.id, papl_pending.id]).pluck(:id)
   end
 
+  test "employees, stakeholders and quotations of ASA are hidden only when ASA is hidden" do
+    asa_employee = employee("Asa Person", "VIS-ASA", @asa, "User")
+    asa_theme = Theme.create!(name: "Asa Quote Theme", stakeholder_category: @asa)
+    papl_theme = Theme.create!(name: "Papl Quote Theme", stakeholder_category: @papl)
+    asa_quote = quote("ASA only quotation subject for test", asa_theme)
+    papl_quote = quote("PAPL quotation subject for the test", papl_theme)
+    sign_in user_for(@admin)
+
+    get employee_masters_url(per_page: 500)
+    assert_match "Asa Person", response.body
+    get quotation_proposals_url
+    assert_match asa_quote.subject, response.body
+
+    ENV["HIDDEN_VENDOR_STAKEHOLDERS"] = "ASA"
+    get employee_masters_url(per_page: 500)
+    assert_no_match "Asa Person", response.body
+    assert_match "Papl Maker", response.body
+    get stakeholder_categories_url
+    assert_no_match(/>\s*ASA\s*</, response.body)
+    assert_match "PAPL", response.body
+    get quotation_proposals_url
+    assert_no_match asa_quote.subject, response.body
+    assert_match papl_quote.subject, response.body
+    assert_equal [papl_quote.id], QuotationProposal.visible_in_app.where(id: [asa_quote.id, papl_quote.id]).pluck(:id)
+    assert_not_includes EmployeeMaster.visible_in_app, asa_employee
+  end
+
   private
+
+  def quote(subject, theme)
+    record = QuotationProposal.new(subject: subject, theme: theme, user: user_for(@admin), proposal_end_date: Date.current + 3,
+                                   remark: "r", procurement_amount_bucket: "below_10k")
+    record.save!(validate: false)
+    record
+  end
 
   def pending_request(vendor)
     request = vendor.approval_request

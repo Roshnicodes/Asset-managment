@@ -1,6 +1,6 @@
 class MenuPermissionsController < ApplicationController
   def index
-    @stakeholder_categories = StakeholderCategory.order(:name)
+    @stakeholder_categories = StakeholderCategory.visible_in_app.order(:name)
     @designations = EmployeeMaster.pluck(:designation).compact.uniq.sort
     
     # We will show the table only when Stakeholder Category and Designation are selected

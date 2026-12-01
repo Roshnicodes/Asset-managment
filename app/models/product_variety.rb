@@ -1,4 +1,5 @@
 class ProductVariety < ApplicationRecord
+  include HiddenStakeholder
   before_validation :normalize_product_type_code
 
   belongs_to :product

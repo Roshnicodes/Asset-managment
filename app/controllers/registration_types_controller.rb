@@ -3,7 +3,7 @@ class RegistrationTypesController < ApplicationController
 
   # GET /registration_types or /registration_types.json
   def index
-    @registration_types = RegistrationType.all
+    @registration_types = RegistrationType.visible_in_app
   end
 
   # GET /registration_types/new

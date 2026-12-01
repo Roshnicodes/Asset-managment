@@ -2,7 +2,7 @@ class OfficeCategoryMastersController < ApplicationController
   before_action :set_office_category_master, only: %i[show edit update destroy]
 
   def index
-    office_category_masters = OfficeCategoryMaster
+    office_category_masters = OfficeCategoryMaster.visible_in_app
       .joins(:stakeholder_category)
       .includes(:stakeholder_category)
       .order("stakeholder_categories.name ASC, office_category_masters.name ASC")

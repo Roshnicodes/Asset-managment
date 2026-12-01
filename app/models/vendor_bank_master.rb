@@ -1,4 +1,5 @@
 class VendorBankMaster < ApplicationRecord
+  include HiddenStakeholder
   IFSC_CODE_FORMAT = /\A[A-Z]{4}0[A-Z0-9]{6}\z/.freeze
   ACCOUNT_NUMBER_FORMAT = /\A\d{9,18}\z/.freeze
 

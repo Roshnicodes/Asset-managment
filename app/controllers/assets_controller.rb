@@ -4,7 +4,7 @@ class AssetsController < ApplicationController
 
   def index
     @rate_filter = params[:rate_filter].to_s
-    @assets = Asset.includes(:product, :quotation_proposal_vendor_item)
+    @assets = Asset.visible_in_app.includes(:product, :quotation_proposal_vendor_item)
     @assets = apply_rate_filter(@assets)
     @assets = @assets.serial_number_ascending
     load_invoice_request_asset_workspace

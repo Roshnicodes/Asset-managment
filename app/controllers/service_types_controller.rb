@@ -3,7 +3,7 @@ class ServiceTypesController < ApplicationController
 
   # GET /service_types or /service_types.json
   def index
-    @service_types = ServiceType.all
+    @service_types = ServiceType.visible_in_app
   end
 
   # GET /service_types/new
