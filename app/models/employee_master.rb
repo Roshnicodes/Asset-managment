@@ -1,5 +1,4 @@
 class EmployeeMaster < ApplicationRecord
-  include HiddenStakeholder
   require Rails.root.join("app/services/employee_login_provisioner")
 
   attr_accessor :password, :password_confirmation

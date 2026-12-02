@@ -1,5 +1,4 @@
 class Asset < ApplicationRecord
-  include HiddenStakeholder
   STRUCTURED_ASSET_CODE_COLUMNS = %w[
     stakeholder_category_id
     primary_office_category_id

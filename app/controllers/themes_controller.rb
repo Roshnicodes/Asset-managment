@@ -1,7 +1,7 @@
 class ThemesController < ApplicationController
 
   def index
-    @themes = Theme.visible_in_app.order(:name)
+    @themes = Theme.order(:name)
   end
 
   def show

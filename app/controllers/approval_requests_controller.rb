@@ -10,7 +10,7 @@ class ApprovalRequestsController < ApplicationController
 
     sync_visible_approval_requests!
 
-    base_requests = ApprovalRequest.visible_in_app.preload(:approvable, approval_steps: :employee_master).order(created_at: :desc)
+    base_requests = ApprovalRequest.preload(:approvable, approval_steps: :employee_master).order(created_at: :desc)
     base_requests = base_requests.where(form_name: @form_name) if @form_name.present?
     
     unless is_admin

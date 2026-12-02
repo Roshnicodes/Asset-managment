@@ -1,5 +1,4 @@
 class OfficeCategory < ApplicationRecord
-  include HiddenStakeholder
   attr_accessor :allow_blank_import_location
 
   attribute :state_id, :integer

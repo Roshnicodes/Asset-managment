@@ -3,7 +3,7 @@ class ApprovalChannelsController < ApplicationController
 
   # GET /approval_channels or /approval_channels.json
   def index
-    @approval_channels = ApprovalChannel.visible_in_app.order(:form_name)
+    @approval_channels = ApprovalChannel.order(:form_name)
   end
 
   # GET /approval_channels/1 or /approval_channels/1.json

@@ -3,7 +3,7 @@ class VendorBankMastersController < ApplicationController
 
   # GET /vendor_bank_masters or /vendor_bank_masters.json
   def index
-    vendor_bank_masters = VendorBankMaster.masters.visible_in_app
+    vendor_bank_masters = VendorBankMaster.masters
     if search_query.present?
       vendor_bank_masters = vendor_bank_masters.where(
         "LOWER(vendor_bank_masters.bank_name) LIKE :query",

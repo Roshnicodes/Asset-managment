@@ -3,7 +3,7 @@ class UnitsController < ApplicationController
 
   # GET /units or /units.json
   def index
-    @units = Unit.visible_in_app
+    @units = Unit.all
   end
 
   # GET /units/new

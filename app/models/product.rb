@@ -1,5 +1,4 @@
 class Product < ApplicationRecord
-  include HiddenStakeholder
   before_validation :normalize_product_code
 
   belongs_to :theme

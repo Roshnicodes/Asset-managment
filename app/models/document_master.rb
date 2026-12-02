@@ -1,5 +1,4 @@
 class DocumentMaster < ApplicationRecord
-  include HiddenStakeholder
   belongs_to :stakeholder_category, optional: true
   belongs_to :firm, optional: true
   has_many :vendor_registration_documents, dependent: :destroy, inverse_of: :document_master

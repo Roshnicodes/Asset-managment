@@ -1376,7 +1376,7 @@ class QuotationProposalsController < ApplicationController
   end
 
   def quotation_scope
-    QuotationProposal.visible_in_app.includes(
+    QuotationProposal.includes(
       :theme,
       :user,
       :thematic_head,
@@ -1620,7 +1620,7 @@ class QuotationProposalsController < ApplicationController
     @units = Unit.order(:name)
     @products = Product.includes(:theme).order(:name)
     @product_varieties = ProductVariety.includes(product: :theme).order(:name)
-    @vendors = VendorRegistration.visible_in_app.for_viewer_stakeholder(vendor_viewer_stakeholder_id)
+    @vendors = VendorRegistration
       .includes(:themes, :approval_request)
       .left_joins(:themes)
       .joins(:approval_request)

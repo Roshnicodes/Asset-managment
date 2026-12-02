@@ -3,7 +3,7 @@ class FirmsController < ApplicationController
 
   # GET /firms or /firms.json
   def index
-    @firms = Firm.visible_in_app
+    @firms = Firm.all
   end
 
   # GET /firms/new

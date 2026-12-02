@@ -54,34 +54,6 @@ class VendorRegistration < ApplicationRecord
 
   scope :registered, -> { where(provisional: false) }
 
-  # Per-server settings (empty on ASA, so nothing changes there):
-  # HIDDEN_VENDOR_STAKEHOLDERS=ASA hides that stakeholder's vendors entirely;
-  # VENDORS_BY_STAKEHOLDER=true shows each user the vendors of their own
-  # stakeholder (PAPL / PGPL). Admins see every vendor that is not hidden.
-  def self.hidden_stakeholder_names
-    ENV.fetch("HIDDEN_VENDOR_STAKEHOLDERS", "").split(",").map { |name| name.strip.downcase }.reject(&:blank?)
-  end
-
-  def self.by_stakeholder?
-    ActiveModel::Type::Boolean.new.cast(ENV["VENDORS_BY_STAKEHOLDER"]) == true
-  end
-
-  scope :visible_in_app, lambda {
-    names = hidden_stakeholder_names
-    next all if names.empty?
-
-    hidden_ids = StakeholderCategory.where("LOWER(TRIM(name)) IN (?)", names).select(:id)
-    where(stakeholder_category_id: nil).or(where.not(stakeholder_category_id: hidden_ids))
-  }
-
-  scope :for_viewer_stakeholder, lambda { |stakeholder_id|
-    by_stakeholder? && stakeholder_id.present? ? where(stakeholder_category_id: stakeholder_id) : all
-  }
-
-  def hidden_in_app?
-    self.class.hidden_stakeholder_names.include?(stakeholder_category&.name.to_s.strip.downcase)
-  end
-
   # Approved registration: may get a purchase order.
   def registration_approved?
     !provisional? && approval_request&.status == "approved"

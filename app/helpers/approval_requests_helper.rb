@@ -1,6 +1,6 @@
 module ApprovalRequestsHelper
   def pending_approvals_count(form_name = nil)
-    scope = ApprovalRequest.visible_in_app.where(status: "pending")
+    scope = ApprovalRequest.where(status: "pending")
     scope = scope.where(form_name: form_name) if form_name.present?
 
     if admin_user?
@@ -16,11 +16,11 @@ module ApprovalRequestsHelper
 
   def approved_approvals_count
     if admin_user?
-      return ApprovalRequest.visible_in_app.where(status: "approved").count
+      return ApprovalRequest.where(status: "approved").count
     end
     return 0 unless current_approval_employee_ids.any?
     
-    ApprovalRequest.visible_in_app.joins(:approval_steps)
+    ApprovalRequest.joins(:approval_steps)
       .where(approval_steps: { employee_master_id: current_approval_employee_ids, status: "approved" })
       .where(status: "approved")
       .distinct

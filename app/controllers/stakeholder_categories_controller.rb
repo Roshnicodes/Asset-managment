@@ -3,7 +3,7 @@ class StakeholderCategoriesController < ApplicationController
 
   # GET /stakeholder_categories or /stakeholder_categories.json
   def index
-    @stakeholder_categories = StakeholderCategory.visible_in_app.includes(:office_category, logo_file_attachment: :blob).order(:name)
+    @stakeholder_categories = StakeholderCategory.includes(:office_category, logo_file_attachment: :blob).order(:name)
   end
 
   # GET /stakeholder_categories/1 or /stakeholder_categories/1.json

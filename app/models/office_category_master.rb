@@ -1,5 +1,4 @@
 class OfficeCategoryMaster < ApplicationRecord
-  include HiddenStakeholder
   belongs_to :stakeholder_category
   has_many :office_categories, dependent: :restrict_with_error
 

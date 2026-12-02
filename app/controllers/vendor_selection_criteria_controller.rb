@@ -3,7 +3,7 @@ class VendorSelectionCriteriaController < ApplicationController
   before_action :load_themes, only: %i[new create edit update]
 
   def index
-    @vendor_selection_criteria = VendorSelectionCriterion.visible_in_app.includes(:theme).joins(:theme).order("themes.name ASC, vendor_selection_criteria.created_at DESC")
+    @vendor_selection_criteria = VendorSelectionCriterion.includes(:theme).joins(:theme).order("themes.name ASC, vendor_selection_criteria.created_at DESC")
   end
 
   def new
