@@ -141,6 +141,8 @@ Rails.application.routes.draw do
   end
   get "users", to: redirect("/users/sign_in")
   devise_for :users, controllers: { passwords: 'users/passwords', registrations: 'users/registrations', sessions: 'users/sessions' }
+  # opened from ESS (IT Tools → Apurti) already signed in – see EssSignInsController
+  get "ess/sign_in/:emp_code", to: "ess_sign_ins#show", as: :ess_sign_in, constraints: { emp_code: %r{[^/]+} }
   authenticated :user do
     root to: "dashboard#index", as: :authenticated_root
   end
