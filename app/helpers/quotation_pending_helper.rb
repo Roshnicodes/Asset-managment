@@ -57,7 +57,7 @@ module QuotationPendingHelper
       )
     end
 
-    # 10K-50K: the selected vendor still has to register (Finance approves).
+    # Above 10K: the selected vendor still has to register (Finance approves).
     if proposal.selected_vendor_registration_pending?
       vendor = proposal.selected_vendor_registration
       finance_pending = vendor.approval_request&.status == "pending"

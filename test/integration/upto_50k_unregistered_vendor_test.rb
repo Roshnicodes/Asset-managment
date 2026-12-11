@@ -40,22 +40,27 @@ class Upto50kUnregisteredVendorTest < ActionDispatch::IntegrationTest
     vendor_channel.save!
   end
 
-  test "value options and the up-to-50K rule" do
+  test "value options: Below 10K and Above 10K; above 10K needs no registration to quote" do
     quotation = QuotationProposal.new
-    { "below_10k" => ["Below 10K", false, false], "upto_50k" => ["10K - 50K", true, true],
-      "above_50k" => ["Above 50K", true, false], "above_10k" => ["Above 10K", true, false] }.each do |bucket, (label, above, optional)|
+    { "below_10k" => ["Below 10K", false, false], "above_10k" => ["Above 10K", true, true],
+      "upto_50k" => ["10K - 50K", true, true], "above_50k" => ["Above 50K", true, true] }.each do |bucket, (label, above, optional)|
       quotation.procurement_amount_bucket = bucket
       assert_equal label, quotation.procurement_amount_bucket_label
       assert_equal above, quotation.above_10k?, bucket
       assert_equal optional, quotation.vendor_registration_optional?, bucket
     end
+
+    sign_in user_for(@maker)
+    get new_quotation_proposal_url
+    assert_equal [%w[Below\ 10K below_10k], %w[Above\ 10K above_10k]],
+                 css_select("#quotation_proposal_procurement_amount_bucket option").map { |option| [option.text, option["value"]] }
   end
 
   test "a maker adds an unregistered vendor to a 10K-50K quotation" do
     sign_in user_for(@maker)
 
     assert_difference -> { VendorRegistration.where(provisional: true).count }, 1 do
-      post quotation_proposals_url, params: quotation_params(bucket: "upto_50k", unregistered: [{ vendor_name: "Ramu Traders", firm_name: "", mobile_no: "9876500011" }])
+      post quotation_proposals_url, params: quotation_params(bucket: "above_10k", unregistered: [{ vendor_name: "Ramu Traders", firm_name: "", mobile_no: "9876500011" }])
     end
 
     quotation = QuotationProposal.order(:id).last
@@ -70,10 +75,10 @@ class Upto50kUnregisteredVendorTest < ActionDispatch::IntegrationTest
 
   test "unregistered vendors can be changed or removed when the quotation is edited" do
     sign_in user_for(@maker)
-    post quotation_proposals_url, params: quotation_params(bucket: "upto_50k", unregistered: [{ vendor_name: "Edit One", mobile_no: "9876500051" }])
+    post quotation_proposals_url, params: quotation_params(bucket: "above_10k", unregistered: [{ vendor_name: "Edit One", mobile_no: "9876500051" }])
     quotation = QuotationProposal.order(:id).last
     one = quotation.vendor_registrations.first
-    post quotation_proposals_url, params: quotation_params(bucket: "upto_50k", unregistered: [{ vendor_name: "Other Quote", mobile_no: "9876500052" }])
+    post quotation_proposals_url, params: quotation_params(bucket: "above_10k", unregistered: [{ vendor_name: "Other Quote", mobile_no: "9876500052" }])
     other = QuotationProposal.order(:id).last.vendor_registrations.first
     assert_not_equal quotation.id, QuotationProposal.order(:id).last.id
 
@@ -107,7 +112,7 @@ class Upto50kUnregisteredVendorTest < ActionDispatch::IntegrationTest
     sign_in user_for(@maker)
     scan = Rack::Test::UploadedFile.new(StringIO.new("%PDF-1.4 scan"), "application/pdf", original_filename: "ramu-quote.pdf")
 
-    post quotation_proposals_url, params: quotation_params(bucket: "upto_50k", unregistered: [{ vendor_name: "Ramu Scan Traders", mobile_no: "9876500017", scan: scan }])
+    post quotation_proposals_url, params: quotation_params(bucket: "above_10k", unregistered: [{ vendor_name: "Ramu Scan Traders", mobile_no: "9876500017", scan: scan }])
 
     quotation = QuotationProposal.order(:id).last
     assert_redirected_to quotation_proposal_path(quotation)
@@ -136,7 +141,7 @@ class Upto50kUnregisteredVendorTest < ActionDispatch::IntegrationTest
     sign_in user_for(@maker)
 
     assert_no_difference -> { VendorRegistration.count } do
-      post quotation_proposals_url, params: quotation_params(bucket: "upto_50k", unregistered: [
+      post quotation_proposals_url, params: quotation_params(bucket: "above_10k", unregistered: [
         { vendor_name: "New Traders", mobile_no: "9876500021" },
         { vendor_name: "Same Mobile", mobile_no: registered.mobile_no }
       ])
@@ -151,7 +156,7 @@ class Upto50kUnregisteredVendorTest < ActionDispatch::IntegrationTest
     sign_in user_for(@maker)
 
     assert_no_difference -> { VendorRegistration.count } do
-      post quotation_proposals_url, params: quotation_params(bucket: "upto_50k", unregistered: [
+      post quotation_proposals_url, params: quotation_params(bucket: "above_10k", unregistered: [
         { vendor_name: "First", mobile_no: "9876500022" }, { vendor_name: "Second", mobile_no: "9876500022" }
       ])
     end
@@ -170,14 +175,14 @@ class Upto50kUnregisteredVendorTest < ActionDispatch::IntegrationTest
     assert_match 'value="Left Behind"', response.body
   end
 
-  test "above 50K an unregistered vendor is refused and nothing is created" do
+  test "below 10K an unregistered vendor is refused and nothing is created" do
     sign_in user_for(@maker)
 
     assert_no_difference -> { VendorRegistration.count } do
-      post quotation_proposals_url, params: quotation_params(bucket: "above_50k", unregistered: [{ vendor_name: "Ramu Traders", mobile_no: "9876500012" }])
+      post quotation_proposals_url, params: quotation_params(bucket: "below_10k", unregistered: [{ vendor_name: "Ramu Traders", mobile_no: "9876500012" }])
     end
     assert_response :unprocessable_entity
-    assert_match "only be added for quotations of 10K - 50K", response.body
+    assert_match "only be added for quotations above 10K", response.body
   end
 
   test "the purchase order waits for the selected vendor's registration" do
@@ -214,9 +219,13 @@ class Upto50kUnregisteredVendorTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
-  test "above 50K the purchase order is not held back" do
-    quotation = quotation_with_selected(provisional_vendor("9876500014"), bucket: "above_50k")
-    assert_not quotation.selected_vendor_registration_pending?
+  test "above 10K the purchase order waits for an unregistered vendor; older vendors without an approval record do not" do
+    assert quotation_with_selected(provisional_vendor("9876500014"), bucket: "above_10k").selected_vendor_registration_pending?
+    assert_not quotation_with_selected(provisional_vendor("9876500024"), bucket: "below_10k").selected_vendor_registration_pending?
+
+    legacy = VendorRegistration.new(vendor_name: "Legacy Vendor", mobile_no: "9876500025", user: user_for(@maker))
+    legacy.save!(validate: false)
+    assert_not quotation_with_selected(legacy, bucket: "above_10k").selected_vendor_registration_pending?
   end
 
   test "a stop dam work gets an agreement filled from the saved details" do

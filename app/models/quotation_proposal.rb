@@ -4,14 +4,15 @@ class QuotationProposal < ApplicationRecord
   REQUIRED_COMMITTEE_LEVELS = [1, 2, 3].freeze
   DEFAULT_COMMITTEE_MEMBERS = 3
   COMMITTEE_AMOUNT_THRESHOLD = BigDecimal("1000000")
-  # above_10k is kept for older quotations; new ones choose 10K-50K or Above 50K.
+  # New quotations choose Below 10K or Above 10K; 10K-50K and Above 50K are kept
+  # for the quotations made while those options existed.
   PROCUREMENT_AMOUNT_BUCKETS = %w[above_10k below_10k upto_50k above_50k].freeze
   PROCUREMENT_AMOUNT_LABELS = {
     "below_10k" => "Below 10K", "upto_50k" => "10K - 50K", "above_50k" => "Above 50K", "above_10k" => "Above 10K"
   }.freeze
-  # From 10K to 50K a vendor does not need a registration to give a quotation; the
-  # selected one registers before the purchase order.
-  REGISTRATION_OPTIONAL_BUCKETS = %w[upto_50k].freeze
+  # Above 10K a vendor does not need a registration to give a quotation; the
+  # selected one registers (Finance approval) before the PO / agreement.
+  REGISTRATION_OPTIONAL_BUCKETS = %w[above_10k upto_50k above_50k].freeze
   # Above 10K: at least this many vendors, or a single vendor with a note.
   MIN_COMPETITIVE_VENDORS = 3
   MIN_LOGIC_NOTE_WORDS = 50
@@ -309,9 +310,14 @@ end
   # The selected vendor is not yet a registered, approved vendor.
   # Only quotations up to 50K can hold an unregistered vendor; above that the
   # vendor was approved when it was chosen, as before.
+  # The selected vendor still has to register: it is an unregistered vendor, or
+  # its registration is waiting for Finance. Older vendors with no approval
+  # record at all are treated as registered, as before.
   def selected_vendor_registration_pending?
     vendor = selected_vendor_registration
-    vendor.present? && vendor_registration_optional? && !vendor.registration_approved?
+    return false unless vendor.present? && vendor_registration_optional?
+
+    vendor.provisional? || (vendor.approval_request.present? && !vendor.registration_approved?)
   end
 
   # WRD: chosen with the Activity. A Work Order runs exactly like a purchase
@@ -1194,7 +1200,7 @@ end
     provisional = vendor_registrations.select(&:provisional?)
     return if provisional.empty?
 
-    errors.add(:base, "Unregistered vendors (#{provisional.map(&:display_name).join(', ')}) can only be used for quotations of 10K - 50K.")
+    errors.add(:base, "Unregistered vendors (#{provisional.map(&:display_name).join(', ')}) can only be used for quotations above 10K.")
   end
 
   def selected_vendors_must_match_stakeholder

@@ -1528,7 +1528,7 @@ class QuotationProposalsController < ApplicationController
 
     bucket = attrs["procurement_amount_bucket"].presence || quotation_proposal&.procurement_amount_bucket
     if rows.any? && !bucket.in?(QuotationProposal::REGISTRATION_OPTIONAL_BUCKETS)
-      return "Unregistered vendors can only be added for quotations of 10K - 50K."
+      return "Unregistered vendors can only be added for quotations above 10K."
     end
 
     # Kept so a form shown again after an error still has the typed rows.

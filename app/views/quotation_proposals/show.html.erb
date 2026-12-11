@@ -351,7 +351,7 @@
         <%= button_to send_button_label, send_to_vendors_quotation_proposal_path(@quotation_proposal), method: :post, class: "app-form-submit" %>
       <% end %>
       <% if creator_can_dispatch && @quotation_proposal.selected_vendor_registration_pending? %>
-        <%# 10K-50K: the selected vendor registers (Finance approval) before the PO / agreement. %>
+        <%# Above 10K: the selected vendor registers (Finance approval) before the PO / agreement. %>
         <%= button_to "Send Registration Link: #{@quotation_proposal.selected_vendor_registration.display_name}",
                       send_vendor_registration_link_quotation_proposal_path(@quotation_proposal),
                       method: :post, class: "app-secondary-btn", form: { id: "send-registration-link-form" } %>

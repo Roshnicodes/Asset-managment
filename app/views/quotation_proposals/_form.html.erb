@@ -136,8 +136,10 @@
             <td class="app-rfp-table-value">
               <div class="app-form-field app-rfp-cell-field">
                 <%= form.label :procurement_amount_bucket, "Quotation Value", class: "visually-hidden" %>
-                <% bucket_options = [["Below 10K", "below_10k"], ["10K - 50K", "upto_50k"], ["Above 50K", "above_50k"]] %>
-                <% bucket_options << ["Above 10K", "above_10k"] if quotation_proposal.procurement_amount_bucket == "above_10k" && quotation_proposal.persisted? %>
+                <% bucket_options = [["Below 10K", "below_10k"], ["Above 10K", "above_10k"]] %>
+                <%# A quotation saved with 10K - 50K or Above 50K keeps showing its own value. %>
+                <% saved_bucket = quotation_proposal.procurement_amount_bucket %>
+                <% bucket_options << [quotation_proposal.procurement_amount_bucket_label, saved_bucket] if saved_bucket.in?(%w[upto_50k above_50k]) && quotation_proposal.persisted? %>
                 <%= form.select :procurement_amount_bucket, bucket_options, {}, class: "form-control", id: "quotation_proposal_procurement_amount_bucket" %>
               </div>
             </td>
@@ -333,7 +335,7 @@
       </div>
       <div class="app-unregistered-vendors" data-unregistered-vendors hidden>
         <div class="d-flex align-items-center justify-content-between gap-2 flex-wrap">
-          <strong>Vendors without registration (10K - 50K)</strong>
+          <strong>Vendors without registration (Above 10K)</strong>
           <button type="button" class="app-secondary-btn" data-add-unregistered-vendor>+ Add Unregistered Vendor</button>
         </div>
         <div data-unregistered-vendor-list>

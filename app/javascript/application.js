@@ -2342,7 +2342,8 @@ const setupQuotationProposalForm = () => {
     const unregisteredBox = form?.querySelector("[data-unregistered-vendors]")
     const unregisteredList = unregisteredBox?.querySelector("[data-unregistered-vendor-list]")
     const unregisteredTemplate = unregisteredBox?.querySelector("[data-unregistered-vendor-template]")
-    const registrationOptional = () => bucketField?.value === "upto_50k"
+    // Above 10K (and quotations saved as 10K-50K / Above 50K) may add vendors without a registration.
+    const registrationOptional = () => ["above_10k", "upto_50k", "above_50k"].includes(bucketField?.value)
     const filledUnregisteredRows = () => {
       if (!unregisteredBox || unregisteredBox.hidden) return 0
       return Array.from(unregisteredBox.querySelectorAll("[data-unregistered-vendor-row]"))

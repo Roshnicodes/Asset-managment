@@ -218,8 +218,11 @@ class ApplicationController < ActionController::Base
     approval_form_maker?(["Vendor Registration"])
   end
 
+  # Any employee login (with the Quotation Proposal form menu right) may make a
+  # quotation; its approval follows the approval channel of its theme. Being the
+  # "Proposal Create" maker of a channel is no longer needed.
   def quotation_proposal_maker?
-    approval_form_maker?(["Quotation Proposal", "Quotation Request", "Vendor Registration"])
+    admin_user? || current_employee_master.present?
   end
 
 
