@@ -54,6 +54,7 @@ class ApplicationController < ActionController::Base
     },
     "vendor_registrations" => {
       "show" => "vendor_registration_main",
+      "print" => "vendor_registration_main",
       "list" => "vendor_registration_list",
       "default" => "vendor_registration"
     },
@@ -284,7 +285,7 @@ class ApplicationController < ActionController::Base
 
     case controller_name
     when "vendor_registrations"
-      return false unless action_name == "show"
+      return false unless action_name.in?(%w[show print])
 
       approval_request_for_record(VendorRegistration, params[:id])&.approval_steps&.any? do |step|
         step.reached? && employee_matches_current_login?(step.employee_master)

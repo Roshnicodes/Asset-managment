@@ -1,0 +1,183 @@
+<%#
+  Vendor registration form for printing / saving as PDF (A4), opened from the
+  vendor registration details page. Shows what the vendor registered, the
+  documents uploaded and the approval trail, with signature lines.
+%>
+<%
+  vendor = @vendor_registration
+  approval_request = vendor.approval_request
+  value = ->(v) { v.to_s.strip.presence || "-" }
+  ist = ->(time) { time&.in_time_zone("Asia/Kolkata")&.strftime("%d-%m-%Y %I:%M %p") || "-" }
+  status_label = approval_status_badge_data(approval_request)[:label]
+  address = [vendor.address, vendor.block&.name, vendor.district&.name, vendor.state&.name, vendor.pin_no].map { |part| part.to_s.strip }.reject(&:blank?).join(", ")
+  uploaded_names = vendor.vendor_registration_documents.includes(:document_master).select { |document| document.file.attached? }
+                         .map { |document| document.document_master&.name.to_s.strip.downcase }
+  documents = vendor.applicable_document_masters.map do |document_master|
+    attached = vendor.document_attachment_for(document_master)&.attached? || uploaded_names.include?(document_master.name.to_s.strip.downcase)
+    [document_master.name, document_master.try(:mandatory?), attached]
+  end
+%>
+
+<style>
+  /* The app shell locks page scrolling; this is a long page, so let it scroll. */
+  html, body.print-layout { height: auto !important; max-height: none !important; overflow: auto !important; position: static !important; }
+  body.print-layout { background: #eef3f0; }
+  .vrp-toolbar { max-width: 210mm; margin: 0 auto; padding: 14px 0; display: flex; justify-content: flex-end; gap: 10px; }
+  .vrp-sheet { width: 210mm; max-width: 100%; margin: 0 auto 28px; padding: 12mm 14mm; background: #fff; color: #1b2733; font-family: Arial, Helvetica, sans-serif; font-size: 11.5px; line-height: 1.45; box-shadow: 0 10px 30px rgba(15, 95, 82, .1); box-sizing: border-box; }
+  .vrp-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding-bottom: 10px; border-bottom: 2px solid #0f5f52; }
+  .vrp-head img { height: 54px; }
+  .vrp-head__title { text-align: right; }
+  .vrp-head__title h1 { margin: 0; font-size: 18px; letter-spacing: .04em; color: #0f5f52; }
+  .vrp-head__title p { margin: 2px 0 0; color: #52665a; }
+  .vrp-meta { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 12px 0 4px; }
+  .vrp-meta div { border: 1px solid #d9e8dd; border-radius: 6px; padding: 6px 8px; }
+  .vrp-meta span { display: block; font-size: 9.5px; text-transform: uppercase; letter-spacing: .04em; color: #6b7c74; }
+  .vrp-meta strong { font-size: 12px; }
+  .vrp-sheet h2 { margin: 14px 0 6px; padding: 5px 8px; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: #fff; background: #0f5f52; border-radius: 4px; break-after: avoid; page-break-after: avoid; }
+  .vrp-table { width: 100%; border-collapse: collapse; break-inside: avoid; page-break-inside: avoid; }
+  .vrp-table th, .vrp-table td { border: 1px solid #d9e2dc; padding: 5px 7px; text-align: left; vertical-align: top; }
+  .vrp-table th { width: 22%; background: #f5f9f6; color: #3d5248; font-weight: 700; }
+  .vrp-table thead th { width: auto; background: #e8f2ec; color: #0f5f52; }
+  .vrp-text { margin: 0; padding: 6px 8px; border: 1px solid #d9e2dc; white-space: pre-wrap; }
+  .vrp-ok { color: #14724f; font-weight: 700; }
+  .vrp-no { color: #b42323; font-weight: 700; }
+  .vrp-sign { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; margin-top: 38px; break-inside: avoid; page-break-inside: avoid; }
+  .vrp-sign div { padding-top: 30px; border-top: 1px solid #1b2733; text-align: center; font-weight: 700; }
+  .vrp-sign small { display: block; font-weight: 400; color: #6b7c74; }
+  .vrp-foot { margin-top: 16px; font-size: 9.5px; color: #7a8a83; text-align: center; }
+  @media screen and (max-width: 820px) {
+    .vrp-toolbar { padding: 12px; }
+    .vrp-sheet { padding: 16px 12px; }
+    .vrp-meta { grid-template-columns: repeat(2, 1fr); }
+    .vrp-table th { width: 38%; }
+  }
+  /* The print layout hides .print-hide on screen too, so this page uses its own class. */
+  @media print {
+    @page { size: A4; margin: 10mm; }
+    .vrp-screen-only { display: none !important; }
+    body.print-layout { background: #fff; }
+    .vrp-sheet { width: auto; margin: 0; padding: 0; box-shadow: none; }
+    .vrp-sheet h2 { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  }
+</style>
+
+<div class="vrp-toolbar vrp-screen-only">
+  <button type="button" class="app-form-submit" onclick="window.print()">Print / Save PDF</button>
+  <%= link_to "Back to Vendor", vendor_registration_path(vendor), class: "app-secondary-btn" %>
+</div>
+
+<div class="vrp-sheet">
+  <div class="vrp-head">
+    <%= image_tag "po_asa_logo.png", alt: "ASA" %>
+    <div class="vrp-head__title">
+      <h1>VENDOR REGISTRATION FORM</h1>
+      <p><%= vendor.stakeholder_category&.name.presence || "Apurti" %> · Printed on <%= Time.current.in_time_zone("Asia/Kolkata").strftime("%d-%m-%Y %I:%M %p") %></p>
+    </div>
+  </div>
+
+  <div class="vrp-meta">
+    <div><span>Registration No.</span><strong><%= format("VEN-%03d", vendor.id) %></strong></div>
+    <div><span>Status</span><strong><%= status_label %></strong></div>
+    <div><span>Registered On</span><strong><%= ist.(vendor.submitted_at || vendor.created_at) %></strong></div>
+    <div><span>Stakeholder</span><strong><%= value.(vendor.stakeholder_category&.name) %></strong></div>
+  </div>
+
+  <h2>1. Basic Information</h2>
+  <table class="vrp-table">
+    <tr><th>Firm Name</th><td><%= value.(vendor.firm_name) %></td><th>Vendor Name</th><td><%= value.(vendor.vendor_name) %></td></tr>
+    <tr><th>Firm Type</th><td><%= value.(vendor.firm_type) %></td><th>Registration Type</th><td><%= value.(vendor.registration_type&.name) %></td></tr>
+    <tr><th>Contact Person</th><td><%= value.(vendor.contact_person_name) %></td><th>Designation</th><td><%= value.(vendor.contact_person_designation) %></td></tr>
+  </table>
+
+  <h2>2. Contact and Location</h2>
+  <table class="vrp-table">
+    <tr><th>Mobile No</th><td><%= value.(vendor.mobile_no) %></td><th>Email</th><td><%= value.(vendor.email) %></td></tr>
+    <tr><th>GST No</th><td><%= value.(vendor.gst_no) %></td><th>PAN No</th><td><%= value.(vendor.pan_no) %></td></tr>
+    <tr><th>Address</th><td colspan="3"><%= value.(address) %></td></tr>
+  </table>
+
+  <h2>3. Business Status</h2>
+  <table class="vrp-table">
+    <tr><th>MSME</th><td><%= vendor.msme.nil? ? "-" : (ActiveModel::Type::Boolean.new.cast(vendor.msme) ? "Yes" : "No") %></td><th>MSME Number</th><td><%= value.(vendor.msme_number) %></td></tr>
+    <tr><th>Company Status</th><td colspan="3"><%= value.(vendor.company_status) %></td></tr>
+  </table>
+  <table class="vrp-table" style="margin-top: 6px;">
+    <tr><th>Firm Profile</th><td><%= value.(vendor.firm_profile) %></td></tr>
+    <tr><th>Business Description</th><td><%= value.(vendor.business_description) %></td></tr>
+  </table>
+
+  <h2>4. Theme and Product Selection</h2>
+  <table class="vrp-table">
+    <tr><th>Themes</th><td><%= value.(vendor.themes.map(&:name).join(", ")) %></td></tr>
+    <tr><th>Products</th><td><%= value.(vendor.products.map(&:name).join(", ")) %></td></tr>
+    <tr><th>Product Types</th><td><%= value.(vendor.product_varieties.map(&:name).join(", ")) %></td></tr>
+  </table>
+
+  <h2>5. Bank Details</h2>
+  <% if vendor.vendor_bank_masters.any? %>
+    <table class="vrp-table">
+      <thead><tr><th>Bank Name</th><th>Account Type</th><th>Account No</th><th>IFSC Code</th><th>Bank Address</th><th>Cancelled Cheque</th></tr></thead>
+      <tbody>
+        <% vendor.vendor_bank_masters.each do |bank| %>
+          <tr>
+            <td><%= value.(bank.bank_name) %></td>
+            <td><%= value.(bank.account_type) %></td>
+            <td><%= value.(bank.account_number) %></td>
+            <td><%= value.(bank.ifsc_code) %></td>
+            <td><%= value.(bank.bank_address) %></td>
+            <td><%= bank.cancelled_cheque.attached? ? tag.span("Uploaded", class: "vrp-ok") : tag.span("Not uploaded", class: "vrp-no") %></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  <% else %>
+    <p class="vrp-text">No bank details added.</p>
+  <% end %>
+
+  <h2>6. Document Uploads</h2>
+  <% if documents.any? %>
+    <table class="vrp-table">
+      <thead><tr><th style="width: 8%;">S.No.</th><th>Document</th><th style="width: 18%;">Required</th><th style="width: 18%;">Status</th></tr></thead>
+      <tbody>
+        <% documents.each_with_index do |(name, mandatory, attached), index| %>
+          <tr>
+            <td><%= index + 1 %></td>
+            <td><%= name %></td>
+            <td><%= mandatory ? "Mandatory" : "Optional" %></td>
+            <td><%= attached ? tag.span("Uploaded", class: "vrp-ok") : tag.span("Not uploaded", class: "vrp-no") %></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  <% else %>
+    <p class="vrp-text">No documents are set for this vendor.</p>
+  <% end %>
+
+  <h2>7. Approval</h2>
+  <% if approval_request %>
+    <table class="vrp-table">
+      <thead><tr><th style="width: 8%;">Level</th><th>Approver</th><th>Action</th><th>Status</th><th>Date</th><th>Remark</th></tr></thead>
+      <tbody>
+        <% approval_request.trail_steps.each do |step| %>
+          <tr>
+            <td><%= step.level %></td>
+            <td><%= step.employee_master&.name %><% if step.employee_master&.designation.present? %><br><small><%= step.employee_master.designation %></small><% end %></td>
+            <td><%= step.current_action_label %></td>
+            <td><%= step.show_status_in_trail? ? step.effective_status_label : "-" %></td>
+            <td><%= ist.(step.actioned_at) %></td>
+            <td><%= value.(step.remark) %></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  <% else %>
+    <p class="vrp-text">Not sent for approval yet.</p>
+  <% end %>
+
+  <div class="vrp-sign">
+    <div>Vendor's Signature &amp; Seal<small><%= value.(vendor.firm_name.presence || vendor.vendor_name) %></small></div>
+    <div>Verified By<small>Name, Designation &amp; Date</small></div>
+  </div>
+
+  <p class="vrp-foot">This is a system-generated vendor registration form from Apurti.</p>
+</div>

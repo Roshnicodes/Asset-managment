@@ -1,6 +1,6 @@
 class VendorRegistrationsController < ApplicationController
-  before_action :set_vendor_registration, only: %i[ show edit update destroy ]
-  before_action :ensure_vendor_owner_or_admin_view_access!, only: %i[show]
+  before_action :set_vendor_registration, only: %i[ show print edit update destroy ]
+  before_action :ensure_vendor_owner_or_admin_view_access!, only: %i[show print]
   before_action :ensure_vendor_owner_access!, only: %i[edit update destroy]
   before_action :authorize_vendor_registration_maker_access!, only: %i[index new create send_for_approval]
   before_action :ensure_vendor_registration_change_allowed!, only: %i[edit update]
@@ -101,6 +101,11 @@ class VendorRegistrationsController < ApplicationController
   # GET /vendor_registrations/1 or /vendor_registrations/1.json
   def show
     @vendor_registration.approval_request&.ensure_channel_steps_synced!
+  end
+
+  # Printable vendor registration form (A4), opened from the details page.
+  def print
+    render :print, layout: "print"
   end
 
   # GET /vendor_registrations/new

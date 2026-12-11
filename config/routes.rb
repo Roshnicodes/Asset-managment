@@ -93,6 +93,7 @@ Rails.application.routes.draw do
   resources :vendor_registrations do
     member do
       post :send_for_approval
+      get :print
     end
 
     collection do
