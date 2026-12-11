@@ -21,6 +21,8 @@ class VendorRegistrationPrintTest < ActionDispatch::IntegrationTest
                                      stakeholder_category: @stakeholder, state: state, district: district, block: block,
                                      user: User.find_by!(email: @owner.email_id), submitted_at: Time.current, submitted_ip: "1")
     @vendor.save!(validate: false)
+    DocumentMaster.create!(name: "Print PAN Copy", mandatory: true, stakeholder_category: @stakeholder)
+    DocumentMaster.create!(name: "Print Brochure", mandatory: false, stakeholder_category: @stakeholder)
     @vendor.vendor_bank_masters.create!(bank_name: "State Bank", account_number: "123456789", ifsc_code: "SBIN0001234", bank_address: "Bhopal") rescue nil
   end
 
@@ -35,6 +37,9 @@ class VendorRegistrationPrintTest < ActionDispatch::IntegrationTest
       assert_match "VENDOR REGISTRATION FORM", response.body
       assert_match format("VEN-%03d", @vendor.id), response.body
       assert_match "Print Firm Pvt Ltd", response.body
+      assert_match "Mandatory documents: 0 of 1 uploaded", response.body
+      assert_select "td span.vrp-must", text: "Mandatory"
+      assert_select "td span.vrp-opt", text: "Optional"
       %w[Basic\ Information Contact\ and\ Location Business\ Status Theme\ and\ Product\ Selection Bank\ Details Document\ Uploads Approval].each do |title|
         assert_match title, response.body
       end
