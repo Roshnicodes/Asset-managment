@@ -410,8 +410,9 @@ class ApplicationController < ActionController::Base
     end
   end
 
+  # Senior Manager Finance, PD Finance ... (see EmployeeMaster::FINANCE_HEAD_DESIGNATIONS).
   def senior_manager_finance?
-    current_employee_master&.designation.to_s.strip.casecmp("Senior Manager Finance").zero?
+    current_employee_master&.finance_head? || false
   end
 
   def configure_permitted_parameters

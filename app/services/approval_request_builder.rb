@@ -239,6 +239,9 @@ class ApprovalRequestBuilder
       ]
     end
 
+    # The designation was renamed (e.g. to PD Finance after a promotion): the
+    # Finance head still approves.
+    approver ||= EmployeeMaster.finance_heads.first
     raise ActiveRecord::RecordNotFound, "#{DIRECT_VENDOR_REGISTRATION_APPROVER} employee master not found." unless approver
 
     approver

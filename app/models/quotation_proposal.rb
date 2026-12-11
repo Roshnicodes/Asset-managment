@@ -210,7 +210,7 @@ def self.programme_director_finance_member
       OR LOWER(TRIM(designation)) LIKE '%program%director%finance%'
     SQL
     .order(:id)
-    .first || EmployeeMaster.where("LOWER(TRIM(designation)) = ?", "senior manager finance").order(:id).first
+    .first || EmployeeMaster.finance_heads.first
 end
 
 def committee_policy_member(level)

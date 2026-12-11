@@ -3,6 +3,27 @@ class EmployeeMaster < ApplicationRecord
 
   attr_accessor :password, :password_confirmation
 
+  # The Finance head who approves vendor registrations, sits third on the
+  # quotation committee and runs the Finance queue. The designation has had
+  # several names (a promotion renamed it), so any of these counts; letters
+  # only, so "PD - Finance" and "PD Finance" match too.
+  FINANCE_HEAD_DESIGNATIONS = %w[
+    seniormanagerfinance pdfinance programmedirectorfinance programdirectorfinance
+  ].freeze
+
+  def self.finance_head_designation?(designation)
+    FINANCE_HEAD_DESIGNATIONS.include?(designation.to_s.downcase.gsub(/[^a-z]/, ""))
+  end
+
+  # Finance heads in Employee Master, oldest first.
+  def self.finance_heads
+    where("REGEXP_REPLACE(LOWER(COALESCE(designation, '')), '[^a-z]', '', 'g') IN (?)", FINANCE_HEAD_DESIGNATIONS).order(:id)
+  end
+
+  def finance_head?
+    self.class.finance_head_designation?(designation)
+  end
+
   belongs_to :stakeholder_category
   belongs_to :state, optional: true
   belongs_to :district, optional: true
