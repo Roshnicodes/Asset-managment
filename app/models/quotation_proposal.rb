@@ -310,6 +310,34 @@ end
   # The selected vendor is not yet a registered, approved vendor.
   # Only quotations up to 50K can hold an unregistered vendor; above that the
   # vendor was approved when it was chosen, as before.
+  # The registration link is needed only while the selected vendor is still
+  # unregistered (not once it registered and waits for Finance).
+  def selected_vendor_needs_registration_link?
+    selected_vendor_registration_pending? && selected_vendor_registration.provisional?
+  end
+
+  # The maker registered the selected unregistered vendor separately (same
+  # mobile): the quotation moves to that registration instead of sending a link.
+  def adopt_registered_selected_vendor!
+    vendor = selected_vendor_registration
+    registered = vendor&.registered_counterpart
+    return false unless registered
+
+    transaction do
+      row = quotation_proposal_vendors.find_by(vendor_registration_id: vendor.id)
+      if quotation_proposal_vendors.exists?(vendor_registration_id: registered.id)
+        quotation_proposal_vendors.where(vendor_registration_id: registered.id).update_all(selected: true)
+        row&.update_columns(selected: false)
+      else
+        row&.update_columns(vendor_registration_id: registered.id)
+      end
+      update_columns(selected_vendor_registration_id: registered.id)
+    end
+    association(:selected_vendor_registration).reset
+    association(:quotation_proposal_vendors).reset
+    true
+  end
+
   # The selected vendor still has to register: it is an unregistered vendor, or
   # its registration is waiting for Finance. Older vendors with no approval
   # record at all are treated as registered, as before.

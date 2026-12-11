@@ -59,6 +59,16 @@ class VendorRegistration < ApplicationRecord
     !provisional? && approval_request&.status == "approved"
   end
 
+  # A full registration of the same vendor (same mobile) as this unregistered one.
+  def registered_counterpart
+    return unless provisional?
+
+    mobile = mobile_no.to_s.gsub(/\D/, "").last(10)
+    return if mobile.blank?
+
+    self.class.registered.where.not(id: id).where("RIGHT(REGEXP_REPLACE(COALESCE(mobile_no, ''), '[^0-9]', '', 'g'), 10) = ?", mobile).order(:id).first
+  end
+
   # A vendor added to a quotation up to 50K with only name, firm and mobile.
   def self.create_provisional!(vendor_name:, firm_name:, mobile_no:, user:, theme:)
     mobile = mobile_no.to_s.gsub(/\D/, "").last(10)

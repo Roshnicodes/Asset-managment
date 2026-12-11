@@ -126,9 +126,13 @@ class VendorRegistrationsController < ApplicationController
   def create
     permitted_params = vendor_registration_params
     enforce_current_stakeholder_category!(permitted_params)
-    @vendor_registration = VendorRegistration.new(permitted_params.except(:document_uploads))
+    # Registering a vendor already added to a quotation as unregistered (same
+    # mobile) completes that record, so the quotation keeps the same vendor.
+    @vendor_registration = provisional_vendor_for(permitted_params[:mobile_no]) || VendorRegistration.new
+    @vendor_registration.assign_attributes(permitted_params.except(:document_uploads))
+    @vendor_registration.provisional = false
     @vendor_registration.incoming_document_files = permitted_params[:document_uploads]
-    @vendor_registration.user = current_user
+    @vendor_registration.user ||= current_user
     @vendor_registration.submitted_at ||= Time.current
     @vendor_registration.submitted_ip ||= request.remote_ip
 
@@ -206,6 +210,15 @@ class VendorRegistrationsController < ApplicationController
     # Approved vendors can be used by everyone, whichever maker or stakeholder
     # registered them, so they are listed and viewable for all logins.
     # Vendors still in approval stay with their maker and the approvers.
+    def provisional_vendor_for(mobile_no)
+      mobile = mobile_no.to_s.gsub(/\D/, "").last(10)
+      return if mobile.blank?
+
+      VendorRegistration.where(provisional: true)
+        .where("RIGHT(REGEXP_REPLACE(COALESCE(mobile_no, ''), '[^0-9]', '', 'g'), 10) = ?", mobile)
+        .order(:id).first
+    end
+
     def approved_vendor_ids
       VendorRegistration.joins(:approval_request)
         .where(approval_requests: { status: "approved" })

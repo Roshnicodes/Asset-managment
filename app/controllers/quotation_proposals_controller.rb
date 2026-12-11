@@ -81,6 +81,7 @@ class QuotationProposalsController < ApplicationController
 
   def show
     @quotation_proposal.approval_request&.ensure_channel_steps_synced!
+    @quotation_proposal.adopt_registered_selected_vendor! if @quotation_proposal.selected_vendor_registration&.provisional?
     if @quotation_proposal.vendor_responses_received? && @quotation_proposal.all_max_rates_present?
       @quotation_proposal.sync_vendor_rankings_and_selection!
       @quotation_proposal.reload
@@ -216,9 +217,23 @@ class QuotationProposalsController < ApplicationController
   # Up to 50K the selected vendor may be unregistered: send it the vendor
   # registration link (its quotation stays linked to the same vendor record).
   def send_vendor_registration_link
+    # Registered meanwhile (the maker filled the vendor registration with the
+    # same mobile): use that registration and send no link.
+    if @quotation_proposal.adopt_registered_selected_vendor!
+      vendor = @quotation_proposal.reload.selected_vendor_registration
+      message = vendor.registration_approved? ? "is already registered and approved." : "is already registered; waiting for Finance approval."
+      redirect_to quotation_proposal_path(@quotation_proposal), notice: "#{vendor.display_name} #{message} No registration link was sent."
+      return
+    end
+
     vendor = @quotation_proposal.selected_vendor_registration
-    unless vendor.present? && @quotation_proposal.selected_vendor_registration_pending?
-      redirect_to quotation_proposal_path(@quotation_proposal), alert: "The selected vendor is already registered."
+    unless vendor.present? && @quotation_proposal.selected_vendor_needs_registration_link?
+      notice = if vendor.present? && @quotation_proposal.selected_vendor_registration_pending?
+        "#{vendor.display_name} has already registered; the registration is waiting for Finance approval. No link was sent."
+      else
+        "The selected vendor is already registered."
+      end
+      redirect_to quotation_proposal_path(@quotation_proposal), notice: notice
       return
     end
 
