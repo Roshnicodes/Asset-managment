@@ -38,6 +38,9 @@ class VendorRegistrationPrintTest < ActionDispatch::IntegrationTest
       assert_match format("VEN-%03d", @vendor.id), response.body
       assert_match "Print Firm Pvt Ltd", response.body
       assert_match "Mandatory documents: 0 of 1 uploaded", response.body
+      assert_select "th", text: /PAN No\s*\*/
+      assert_select "th", text: /\ARegistration Type\z/
+      assert_select "td span.vrp-no", text: "Not filled"
       assert_select "td span.vrp-must", text: "Mandatory"
       assert_select "td span.vrp-opt", text: "Optional"
       %w[Basic\ Information Contact\ and\ Location Business\ Status Theme\ and\ Product\ Selection Bank\ Details Document\ Uploads Approval].each do |title|

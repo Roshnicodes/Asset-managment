@@ -7,6 +7,11 @@
   vendor = @vendor_registration
   approval_request = vendor.approval_request
   value = ->(v) { v.to_s.strip.presence || "-" }
+  # Label with a red * when the field is mandatory; a blank mandatory field
+  # shows "Not filled".
+  label = ->(text, mandatory) { mandatory ? safe_join([text, tag.span(" *", class: "vrp-star")]) : text }
+  cell = ->(v, mandatory) { v.to_s.strip.present? ? v.to_s.strip : (mandatory ? tag.span("Not filled", class: "vrp-no") : "-") }
+  msme_yes = vendor.msme.nil? ? nil : ActiveModel::Type::Boolean.new.cast(vendor.msme)
   ist = ->(time) { time&.in_time_zone("Asia/Kolkata")&.strftime("%d-%m-%Y %I:%M %p") || "-" }
   status_label = approval_status_badge_data(approval_request)[:label]
   address = [vendor.address, vendor.block&.name, vendor.district&.name, vendor.state&.name, vendor.pin_no].map { |part| part.to_s.strip }.reject(&:blank?).join(", ")
@@ -42,6 +47,8 @@
   .vrp-ok { color: #14724f; font-weight: 700; }
   .vrp-no { color: #b42323; font-weight: 700; }
   .vrp-must { color: #b42323; font-weight: 700; }
+  .vrp-star { color: #c0392b; font-weight: 700; }
+  .vrp-legend { margin: 8px 0 0; font-size: 10px; color: #6b7c74; }
   .vrp-opt { color: #6b7c74; }
   .vrp-summary { margin: 0 0 6px; font-weight: 700; color: #3d5248; }
   .vrp-sign { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; margin-top: 38px; break-inside: avoid; page-break-inside: avoid; }
@@ -85,63 +92,71 @@
     <div><span>Stakeholder</span><strong><%= value.(vendor.stakeholder_category&.name) %></strong></div>
   </div>
 
+  <p class="vrp-legend"><span class="vrp-star">*</span> Mandatory field</p>
+
   <h2>1. Basic Information</h2>
   <table class="vrp-table">
-    <tr><th>Firm Name</th><td><%= value.(vendor.firm_name) %></td><th>Vendor Name</th><td><%= value.(vendor.vendor_name) %></td></tr>
-    <tr><th>Firm Type</th><td><%= value.(vendor.firm_type) %></td><th>Registration Type</th><td><%= value.(vendor.registration_type&.name) %></td></tr>
-    <tr><th>Contact Person</th><td><%= value.(vendor.contact_person_name) %></td><th>Designation</th><td><%= value.(vendor.contact_person_designation) %></td></tr>
+    <tr><th><%= label.("Firm Name", true) %></th><td><%= cell.(vendor.firm_name, true) %></td><th><%= label.("Vendor Name", true) %></th><td><%= cell.(vendor.vendor_name, true) %></td></tr>
+    <tr><th><%= label.("Firm Type", true) %></th><td><%= cell.(vendor.firm_type, true) %></td><th><%= label.("Registration Type", false) %></th><td><%= cell.(vendor.registration_type&.name, false) %></td></tr>
+    <tr><th><%= label.("Contact Person", true) %></th><td><%= cell.(vendor.contact_person_name, true) %></td><th><%= label.("Designation", true) %></th><td><%= cell.(vendor.contact_person_designation, true) %></td></tr>
   </table>
 
   <h2>2. Contact and Location</h2>
   <table class="vrp-table">
-    <tr><th>Mobile No</th><td><%= value.(vendor.mobile_no) %></td><th>Email</th><td><%= value.(vendor.email) %></td></tr>
-    <tr><th>GST No</th><td><%= value.(vendor.gst_no) %></td><th>PAN No</th><td><%= value.(vendor.pan_no) %></td></tr>
-    <tr><th>Address</th><td colspan="3"><%= value.(address) %></td></tr>
+    <tr><th><%= label.("Mobile No", true) %></th><td><%= cell.(vendor.mobile_no, true) %></td><th><%= label.("Email", true) %></th><td><%= cell.(vendor.email, true) %></td></tr>
+    <tr><th><%= label.("GST No", vendor.company_firm_type?) %></th><td><%= cell.(vendor.gst_no, vendor.company_firm_type?) %></td><th><%= label.("PAN No", true) %></th><td><%= cell.(vendor.pan_no, true) %></td></tr>
+    <tr><th><%= label.("Address", true) %></th><td colspan="3"><%= cell.(vendor.address, true) %></td></tr>
+    <tr><th><%= label.("State", true) %></th><td><%= cell.(vendor.state&.name, true) %></td><th><%= label.("District", true) %></th><td><%= cell.(vendor.district&.name, true) %></td></tr>
+    <tr><th><%= label.("Block", true) %></th><td><%= cell.(vendor.block&.name, true) %></td><th><%= label.("PIN Code", true) %></th><td><%= cell.(vendor.pin_no, true) %></td></tr>
   </table>
 
   <h2>3. Business Status</h2>
   <table class="vrp-table">
-    <tr><th>MSME</th><td><%= vendor.msme.nil? ? "-" : (ActiveModel::Type::Boolean.new.cast(vendor.msme) ? "Yes" : "No") %></td><th>MSME Number</th><td><%= value.(vendor.msme_number) %></td></tr>
-    <tr><th>Company Status</th><td colspan="3"><%= value.(vendor.company_status) %></td></tr>
+    <tr><th><%= label.("MSME", false) %></th><td><%= msme_yes.nil? ? "-" : (msme_yes ? "Yes" : "No") %></td><th><%= label.("MSME Number", msme_yes == true) %></th><td><%= cell.(vendor.msme_number, msme_yes == true) %></td></tr>
+    <tr><th><%= label.("Company Status", true) %></th><td colspan="3"><%= cell.(vendor.company_status, true) %></td></tr>
   </table>
   <table class="vrp-table" style="margin-top: 6px;">
-    <tr><th>Firm Profile</th><td><%= value.(vendor.firm_profile) %></td></tr>
-    <tr><th>Business Description</th><td><%= value.(vendor.business_description) %></td></tr>
+    <tr><th><%= label.("Firm Profile", true) %></th><td><%= cell.(vendor.firm_profile, true) %></td></tr>
+    <tr><th><%= label.("Business Description", true) %></th><td><%= cell.(vendor.business_description, true) %></td></tr>
   </table>
 
   <h2>4. Theme and Product Selection</h2>
   <table class="vrp-table">
-    <tr><th>Themes</th><td><%= value.(vendor.themes.map(&:name).join(", ")) %></td></tr>
-    <tr><th>Products</th><td><%= value.(vendor.products.map(&:name).join(", ")) %></td></tr>
-    <tr><th>Product Types</th><td><%= value.(vendor.product_varieties.map(&:name).join(", ")) %></td></tr>
+    <tr><th><%= label.("Themes", true) %></th><td><%= cell.(vendor.themes.map(&:name).join(", "), true) %></td></tr>
+    <tr><th><%= label.("Products", true) %></th><td><%= cell.(vendor.products.map(&:name).join(", "), true) %></td></tr>
+    <tr><th><%= label.("Product Types", false) %></th><td><%= cell.(vendor.product_varieties.map(&:name).join(", "), false) %></td></tr>
   </table>
 
   <h2>5. Bank Details</h2>
   <% if vendor.vendor_bank_masters.any? %>
     <table class="vrp-table">
-      <thead><tr><th>Bank Name</th><th>Account Type</th><th>Account No</th><th>IFSC Code</th><th>Bank Address</th><th>Cancelled Cheque</th></tr></thead>
+      <thead><tr><% ["Bank Name", "Account Type", "Account No", "IFSC Code", "Bank Address", "Cancelled Cheque"].each do |heading| %><th><%= label.(heading, true) %></th><% end %></tr></thead>
       <tbody>
         <% vendor.vendor_bank_masters.each do |bank| %>
           <tr>
-            <td><%= value.(bank.bank_name) %></td>
-            <td><%= value.(bank.account_type) %></td>
-            <td><%= value.(bank.account_number) %></td>
-            <td><%= value.(bank.ifsc_code) %></td>
-            <td><%= value.(bank.bank_address) %></td>
+            <td><%= cell.(bank.bank_name, true) %></td>
+            <td><%= cell.(bank.account_type, true) %></td>
+            <td><%= cell.(bank.account_number, true) %></td>
+            <td><%= cell.(bank.ifsc_code, true) %></td>
+            <td><%= cell.(bank.bank_address, true) %></td>
             <td><%= bank.cancelled_cheque.attached? ? tag.span("Uploaded", class: "vrp-ok") : tag.span("Not uploaded", class: "vrp-no") %></td>
           </tr>
         <% end %>
       </tbody>
     </table>
   <% else %>
-    <p class="vrp-text">No bank details added.</p>
+    <p class="vrp-text"><span class="vrp-no">Not filled</span> - bank details are mandatory.</p>
   <% end %>
 
   <h2>6. Document Uploads</h2>
   <% if documents.any? %>
     <% mandatory_documents = documents.select { |_name, mandatory, _attached| mandatory } %>
     <p class="vrp-summary">
-      Mandatory documents: <%= mandatory_documents.count { |_name, _mandatory, attached| attached } %> of <%= mandatory_documents.size %> uploaded
+      <% if mandatory_documents.any? %>
+        Mandatory documents: <%= mandatory_documents.count { |_name, _mandatory, attached| attached } %> of <%= mandatory_documents.size %> uploaded
+      <% else %>
+        No mandatory documents
+      <% end %>
       · Optional: <%= documents.size - mandatory_documents.size %>
     </p>
     <table class="vrp-table">
