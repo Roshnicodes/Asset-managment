@@ -1,21 +1,25 @@
 <style>
-  .app-static-paged-form { display: flex !important; flex: 1 1 auto !important; flex-direction: column !important; height: 100% !important; max-height: 100% !important; min-height: 0 !important; overflow: hidden !important; }
-  .app-static-page-toggle { position: absolute !important; opacity: 0 !important; pointer-events: none !important; }
-  .app-static-page { display: none !important; flex: 1 1 auto !important; min-height: 0 !important; max-height: none !important; overflow: auto !important; padding-right: .35rem !important; }
-  .app-static-pager-nav { flex: 0 0 auto !important; margin-top: .7rem !important; padding-top: .7rem !important; border-top: 1px solid #e2ece6 !important; background: rgba(255,255,255,.98) !important; }
-  .app-static-pager-row { display: none !important; align-items: center !important; justify-content: space-between !important; gap: .8rem !important; flex-wrap: wrap !important; }
-  .app-static-pager-status { color: var(--brand-deep) !important; font-weight: 800 !important; }
-  .app-static-pager-actions { display: inline-flex !important; align-items: center !important; gap: .65rem !important; flex-wrap: wrap !important; margin-left: auto !important; }
-  .app-static-pager-button { display: inline-flex !important; align-items: center !important; justify-content: center !important; min-width: 96px !important; min-height: 42px !important; padding: .65rem 1rem !important; border: 1px solid var(--border-soft) !important; border-radius: 10px !important; background: #fff !important; color: var(--brand-deep) !important; font-weight: 800 !important; cursor: pointer !important; }
-  .app-static-pager-button-primary { border-color: #0f5f52 !important; background: #0f5f52 !important; color: #fff !important; }
-  .app-static-paged-form .app-form-section { margin: .55rem 0 .65rem !important; }
-  .app-static-paged-form .app-form-grid { gap: .7rem !important; }
-  .app-static-paged-form .app-checkbox-grid { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: .55rem !important; }
-  .app-static-paged-form .app-checkbox-card { min-height: 42px !important; padding: .58rem .72rem !important; border-radius: 10px !important; }
-  .app-static-paged-form textarea { min-height: 74px !important; }
-  .vendor-page-4 .app-form-field { gap: .25rem !important; }
-  #vendor-step-1:checked ~ .vendor-page-1, #vendor-step-2:checked ~ .vendor-page-2, #vendor-step-3:checked ~ .vendor-page-3, #vendor-step-4:checked ~ .vendor-page-4, #vendor-step-5:checked ~ .vendor-page-5, #vendor-step-6:checked ~ .vendor-page-6 { display: flex !important; flex-direction: column !important; }
-  #vendor-step-1:checked ~ .app-static-pager-nav .vendor-nav-1, #vendor-step-2:checked ~ .app-static-pager-nav .vendor-nav-2, #vendor-step-3:checked ~ .app-static-pager-nav .vendor-nav-3, #vendor-step-4:checked ~ .app-static-pager-nav .vendor-nav-4, #vendor-step-5:checked ~ .app-static-pager-nav .vendor-nav-5, #vendor-step-6:checked ~ .app-static-pager-nav .vendor-nav-6 { display: flex !important; }
+  /* Vendor registration on one page: each part is a card with a numbered
+     heading; Submit stays at the bottom of the screen. */
+  .vendor-single-form { display: grid; gap: 1rem; padding-bottom: 0 !important; }
+  .vendor-form-section { background: #fff; border: 1px solid #e2ece6; border-radius: 16px; padding: 1.1rem 1.2rem 1.25rem; box-shadow: 0 6px 18px rgba(15, 95, 82, .05); counter-increment: vendor-section; }
+  .vendor-single-form { counter-reset: vendor-section; }
+  .vendor-form-section .app-form-section { margin: 0 0 .9rem !important; padding: 0 0 .7rem; border-bottom: 1px solid #edf3ef; }
+  .vendor-form-section .app-form-section-title { display: flex; align-items: center; gap: .6rem; font-size: 1.02rem; font-weight: 800; color: var(--brand-deep); }
+  .vendor-form-section .app-form-section-title::before { content: counter(vendor-section); display: inline-grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: #e3f2ec; color: #0f5f52; font-size: .82rem; font-weight: 800; flex-shrink: 0; }
+  .vendor-single-form .app-form-grid { gap: .8rem !important; }
+  .vendor-single-form .app-checkbox-grid { grid-template-columns: repeat(3, minmax(0, 1fr)) !important; gap: .55rem !important; }
+  .vendor-single-form .app-checkbox-card { min-height: 42px !important; padding: .58rem .72rem !important; border-radius: 10px !important; }
+  .vendor-single-form textarea { min-height: 74px !important; }
+  .vendor-single-form > .app-form-actions { position: sticky; bottom: 0; z-index: 5; display: flex; justify-content: flex-end; gap: .75rem; margin: 0 !important; padding: .85rem 1rem; background: rgba(255, 255, 255, .96); backdrop-filter: blur(6px); border: 1px solid #e2ece6; border-radius: 14px; box-shadow: 0 -6px 18px rgba(15, 95, 82, .06); }
+  @media (max-width: 900px) {
+    .vendor-single-form .app-checkbox-grid { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+  }
+  @media (max-width: 640px) {
+    .vendor-form-section { padding: .9rem .85rem 1rem; border-radius: 14px; }
+    .vendor-single-form .app-checkbox-grid { grid-template-columns: 1fr !important; }
+    .vendor-single-form > .app-form-actions .app-form-submit { width: 100%; }
+  }
 </style>
 
 <% form_url = local_assigns[:form_url] %>
@@ -23,7 +27,6 @@
 <% lock_mobile_no = local_assigns[:lock_mobile_no] == true %>
 <% form_data = {
   vendor_validation_form: true,
-  ui_form_pager: true,
   draft_autosave: true,
   draft_key: "vendor-registration:#{request.path}:#{vendor_registration.to_key&.join('-') || 'new'}",
   controller: "office-location",
@@ -37,14 +40,8 @@
 <%= form_with(**form_options) do |form| %>
   <% approval_request = vendor_registration.approval_request %>
   <% field_errors = ->(field_name) { vendor_registration.errors.full_messages_for(field_name) } %>
-  <div class="app-form-card app-form-card-wide app-static-paged-form">
-    <input type="radio" name="vendor_registration_form_step" id="vendor-step-1" class="app-static-page-toggle" checked>
-    <input type="radio" name="vendor_registration_form_step" id="vendor-step-2" class="app-static-page-toggle">
-    <input type="radio" name="vendor_registration_form_step" id="vendor-step-3" class="app-static-page-toggle">
-    <input type="radio" name="vendor_registration_form_step" id="vendor-step-4" class="app-static-page-toggle">
-    <input type="radio" name="vendor_registration_form_step" id="vendor-step-5" class="app-static-page-toggle">
-    <input type="radio" name="vendor_registration_form_step" id="vendor-step-6" class="app-static-page-toggle">
-    <div class="app-static-page vendor-page-1">
+  <div class="app-form-card app-form-card-wide vendor-single-form">
+    <div class="vendor-form-section vendor-page-1">
     <% if approval_request&.employee_return_pending? %>
       <div class="app-detail-card" style="margin-bottom: 1.5rem; border: 1px solid #f3d9b1; background: linear-gradient(135deg, #fffaf0, #fffdf7);">
         <div class="app-page-header" style="margin-bottom: 0.75rem;">
@@ -130,7 +127,7 @@
 
     </div>
 
-    <div class="app-static-page vendor-page-2">
+    <div class="vendor-form-section vendor-page-2">
     <div class="app-form-section">
       <div class="app-form-section-title">Contact and Location</div>
     </div>
@@ -284,7 +281,7 @@
 
     </div>
 
-    <div class="app-static-page vendor-page-3">
+    <div class="vendor-form-section vendor-page-3">
     <div class="app-form-section">
       <div class="app-form-section-title">Business Status</div>
     </div>
@@ -312,7 +309,7 @@
 
     </div>
 
-    <div class="app-static-page vendor-page-4">
+    <div class="vendor-form-section vendor-page-4">
     <div class="app-form-section">
       <div class="app-form-section-title">Theme and Product Selection</div>
     </div>
@@ -392,7 +389,7 @@
 
     </div>
 
-    <div class="app-static-page vendor-page-5">
+    <div class="vendor-form-section vendor-page-5">
     <div class="app-form-section">
       <div class="app-form-section-title">Bank Details</div>
     </div>
@@ -407,7 +404,7 @@
 
     </div>
 
-    <div class="app-static-page vendor-page-6">
+    <div class="vendor-form-section vendor-page-6">
     <div class="app-form-section">
       <div class="app-form-section-title">Document Uploads</div>
     </div>
@@ -471,52 +468,10 @@
     </div>
 
 
-    <div class="app-form-actions">
-      <%= form.submit "Submit Registration", class: "app-form-submit" %>
-    </div>
     </div>
 
-    <div class="app-static-pager-nav">
-      <div class="app-static-pager-row vendor-nav-1">
-        <span class="app-static-pager-status">Step 1 of 6 - Basic Information</span>
-        <div class="app-static-pager-actions">
-          <label for="vendor-step-2" class="app-static-pager-button app-static-pager-button-primary">Next</label>
-        </div>
-      </div>
-      <div class="app-static-pager-row vendor-nav-2">
-        <span class="app-static-pager-status">Step 2 of 6 - Contact and Location</span>
-        <div class="app-static-pager-actions">
-          <label for="vendor-step-1" class="app-static-pager-button">Previous</label>
-          <label for="vendor-step-3" class="app-static-pager-button app-static-pager-button-primary">Next</label>
-        </div>
-      </div>
-      <div class="app-static-pager-row vendor-nav-3">
-        <span class="app-static-pager-status">Step 3 of 6 - Business Status</span>
-        <div class="app-static-pager-actions">
-          <label for="vendor-step-2" class="app-static-pager-button">Previous</label>
-          <label for="vendor-step-4" class="app-static-pager-button app-static-pager-button-primary">Next</label>
-        </div>
-      </div>
-      <div class="app-static-pager-row vendor-nav-4">
-        <span class="app-static-pager-status">Step 4 of 6 - Theme and Product Selection</span>
-        <div class="app-static-pager-actions">
-          <label for="vendor-step-3" class="app-static-pager-button">Previous</label>
-          <label for="vendor-step-5" class="app-static-pager-button app-static-pager-button-primary">Next</label>
-        </div>
-      </div>
-      <div class="app-static-pager-row vendor-nav-5">
-        <span class="app-static-pager-status">Step 5 of 6 - Bank Details</span>
-        <div class="app-static-pager-actions">
-          <label for="vendor-step-4" class="app-static-pager-button">Previous</label>
-          <label for="vendor-step-6" class="app-static-pager-button app-static-pager-button-primary">Next</label>
-        </div>
-      </div>
-      <div class="app-static-pager-row vendor-nav-6">
-        <span class="app-static-pager-status">Step 6 of 6 - Document Uploads</span>
-        <div class="app-static-pager-actions">
-          <label for="vendor-step-5" class="app-static-pager-button">Previous</label>
-        </div>
-      </div>
+    <div class="app-form-actions">
+      <%= form.submit "Submit Registration", class: "app-form-submit" %>
     </div>
   </div>
 <% end %>
@@ -649,19 +604,6 @@
 
     function revealInvalidField(input) {
       if (!input) return;
-
-      var page = input.closest(".app-static-page");
-      if (page) {
-        var pageClasses = Array.from(page.classList);
-        var pageClass = pageClasses.find(function (className) {
-          return className.indexOf("vendor-page-") === 0;
-        });
-        var stepNumber = pageClass ? pageClass.replace("vendor-page-", "") : "";
-        var stepToggle = stepNumber ? document.getElementById("vendor-step-" + stepNumber) : null;
-        if (stepToggle) {
-          stepToggle.checked = true;
-        }
-      }
 
       setTimeout(function () {
         var target = input.closest(".app-form-field") || input;
