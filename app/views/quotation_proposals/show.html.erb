@@ -13,7 +13,8 @@
   committee_scoring_allowed = @committee_scoring_allowed
   scoring_pending_for_me = committee_scoring_allowed && pending_committee_scoring_proposals.any? { |proposal| proposal.id == @quotation_proposal.id }
   selected_criteria_selections = @quotation_proposal.criteria_selections.to_a
-  criteria_based_scoring = selected_criteria_selections.any?
+  no_scoring_required = @quotation_proposal.no_scoring_required?
+  criteria_based_scoring = selected_criteria_selections.any? && !no_scoring_required
   direct_response_mode = @quotation_proposal.below_10k?
   proposal_items_count = @quotation_proposal.quotation_proposal_items.size
   show_edit_action = admin_user? || (current_user == @quotation_proposal.user && editable_by_owner)
@@ -760,12 +761,12 @@
   </div>
 <% end %>
 
-<% if @quotation_proposal.vendor_responses_received? && !direct_response_mode && !@quotation_proposal.single_vendor? && @quotation_proposal.all_max_rates_present? %>
+<% if @quotation_proposal.vendor_responses_received? && !direct_response_mode && @quotation_proposal.all_max_rates_present? %>
   <div class="app-detail-card app-stack-gap-lg">
     <div class="app-page-header app-subsection-header-tight">
       <div>
         <h3 style="margin-bottom: 0.25rem;">
-          Committee Comparison
+          <%= no_scoring_required ? "Selected Vendor Quotation" : "Committee Comparison" %>
           <% if scoring_pending_for_me %>
             <span class="badge rounded-pill text-bg-danger align-middle ms-2">Your scoring is pending</span>
           <% end %>
@@ -776,9 +777,11 @@
       </div>
       <div class="d-flex align-items-center gap-2 flex-wrap">
         <%= link_to "Print Comparison", comparison_print_quotation_proposal_path(@quotation_proposal), class: "app-secondary-btn", target: "_blank", rel: "noopener" %>
-        <span class="badge border bg-light text-dark px-3 py-2" style="font-size: 0.9rem;">
-          <%= committee_scoring_allowed ? "Committee scoring access" : "View only" %>
-        </span>
+        <% unless no_scoring_required %>
+          <span class="badge border bg-light text-dark px-3 py-2" style="font-size: 0.9rem;">
+            <%= committee_scoring_allowed ? "Committee scoring access" : "View only" %>
+          </span>
+        <% end %>
       </div>
     </div>
 
@@ -885,6 +888,8 @@
           </tr>
         </thead>
         <tbody>
+          <%# Single-vendor and reused quotations: no committee marking or rank. %>
+          <% unless no_scoring_required %>
           <tr>
             <td class="quotation-proposal-show__comparison-sticky">
               <strong><%= criteria_based_scoring ? "Criteria Marks" : "Your Committee Score" %></strong>
@@ -1030,6 +1035,7 @@
               </td>
             <% end %>
           </tr>
+          <% end %>
           <tr>
             <td style="position: sticky; left: 0; z-index: 2; background: #fdfefe; box-shadow: 8px 0 18px rgba(26, 58, 42, 0.03);"><strong>Selected</strong></td>
             <% comparison_vendors.each do |proposal_vendor| %>
@@ -1072,7 +1078,13 @@
               <% proposal_vendor_selected = selected_vendor_registration_id.present? && proposal_vendor.vendor_registration_id == selected_vendor_registration_id %>
               <% missing_score_members = proposal_vendor.response_submitted? ? proposal_vendor.missing_committee_score_members(committee_score_members) : [] %>
               <td>
-                <% if committee_scoring_complete && proposal_vendor_selected %>
+                <% if no_scoring_required %>
+                  <% if proposal_vendor_selected %>
+                    <span class="badge border bg-success bg-opacity-10 text-success">Selected &ndash; no marking needed</span>
+                  <% else %>
+                    <span class="text-muted">-</span>
+                  <% end %>
+                <% elsif committee_scoring_complete && proposal_vendor_selected %>
                   <span class="badge border bg-success bg-opacity-10 text-success">Auto selected by top rank</span>
                 <% elsif proposal_vendor.response_submitted? && proposal_vendor.committee_score_value.present? && !committee_scoring_complete %>
                   <span class="text-muted">Waiting for all committee scores</span>

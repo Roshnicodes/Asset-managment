@@ -1235,6 +1235,8 @@ class QuotationProposalsController < ApplicationController
       created.quotation_proposal_vendors.build(
         vendor_registration: source_vendor.vendor_registration,
         response_status: "responded",
+        selected: true,
+        rank_position: 1,
         vendor_reference_no: source_vendor.vendor_reference_no,
         vendor_cover_note: source_vendor.vendor_cover_note,
         vendor_remark: source_vendor.vendor_remark

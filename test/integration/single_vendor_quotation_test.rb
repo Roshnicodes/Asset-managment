@@ -138,6 +138,36 @@ class SingleVendorQuotationTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_equal @vendors.first.id, quotation.reload.selected_vendor_registration_id
     assert_select "h3", text: /Committee Comparison/, count: 0
+    assert_select "h3", text: /Selected Vendor Quotation/
+    assert_no_match(/Criteria Marks|Your Committee Score|Selection pending score/, response.body)
+    assert_select "a[href='#{purchase_order_quotation_proposal_path(quotation)}']", text: /Create/
+  end
+
+  test "a reused quotation keeps its vendor selected without marking and can create the PO" do
+    source = new_quotation(vendors: @vendors.first(1), note: LOGIC_NOTE)
+    source.save!(validate: false)
+    reused = QuotationProposal.new(
+      theme: @theme, user: user_for(@maker), subject: "Purchase order created from reused quotation #{source.id}",
+      proposal_end_date: Date.current + 7.days, remark: "Reused", procurement_amount_bucket: "above_10k",
+      workflow_status: "vendor_selected", committee_approval_required: false,
+      selected_vendor_registration: @vendors.first, reused_from_quotation_proposal: source
+    )
+    item = reused.quotation_proposal_items.build(item_name: "Laptop", quantity: 1, max_rate: 50_000, remark: "Item", unit: @unit)
+    # As saved on the server before this fix: the vendor row was not marked selected.
+    reused.quotation_proposal_vendors.build(vendor_registration: @vendors.first, response_status: "responded")
+    reused.save!(validate: false)
+    reused.quotation_proposal_vendors.first.vendor_items.find_or_initialize_by(quotation_proposal_item: item).update!(quoted_rate: 48_000, gst_percentage: 18)
+
+    sign_in user_for(@maker)
+    get quotation_proposal_url(reused)
+
+    assert_response :success
+    assert_equal @vendors.first.id, reused.reload.selected_vendor_registration_id
+    assert reused.quotation_proposal_vendors.first.selected?
+    assert_select "h3", text: /Selected Vendor Quotation/
+    assert_no_match(/Criteria Marks|Your Committee Score|Selection pending score/, response.body)
+    assert_match(/no marking needed/, response.body)
+    assert_select "a[href='#{purchase_order_quotation_proposal_path(reused)}']", text: /Create/
   end
 
   test "admin can route single-vendor requests to the COO instead of the Director" do

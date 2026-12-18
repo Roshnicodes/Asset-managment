@@ -105,6 +105,12 @@ class QuotationProposal < ApplicationRecord
     vendor_rule_enforced? && above_10k? && !reused_from_quotation_proposal_id? && selected_vendor_count == 1
   end
 
+  # Single-vendor and reused quotations have one vendor and no committee
+  # marking: the responded vendor is selected directly.
+  def no_scoring_required?
+    single_vendor? || reused_from_quotation_proposal_id?
+  end
+
   # Shown on buttons and notes ("Send to Director" / "Send to COO"): the
   # approver already on the request, else the current setting.
   def single_vendor_approver_label
@@ -780,7 +786,7 @@ end
   end
 
   def sync_vendor_rankings_and_selection!
-    return sync_single_vendor_selection! if single_vendor?
+    return sync_single_vendor_selection! if no_scoring_required?
 
     recalculate_vendor_rankings!
 
