@@ -12,10 +12,71 @@
       <%= form_tag send_for_approval_vendor_registrations_path, method: :post, id: "send-approval-form", class: "d-inline" do %>
         <button type="submit" class="rl-btn rl-btn--outline d-none" id="send_for_approval_button"><%= app_icon(:approval, size: 16) %> Send for Approval</button>
       <% end %>
-      <%= link_to new_vendor_registration_invitation_path, class: "rl-btn rl-btn--outline" do %><%= app_icon(:vendor, size: 16) %> Send Registration Link<% end %>
-      <%= link_to new_vendor_registration_path, class: "rl-btn rl-btn--primary" do %>+ Add Vendor Registration<% end %>
+      <% if admin_user? %>
+        <%# Admin only: a vendor that is on no quotation. %>
+        <%= link_to new_vendor_registration_invitation_path, class: "rl-btn rl-btn--outline" do %><%= app_icon(:vendor, size: 16) %> Send Registration Link<% end %>
+        <%= link_to new_vendor_registration_path, class: "rl-btn rl-btn--primary" do %>+ Add Vendor Registration<% end %>
+      <% end %>
     </div>
   </section>
+
+  <%# Vendors are registered from the unregistered vendors added on quotations. %>
+  <% pending_vendors = registrable_provisional_vendors.includes(:quotation_proposals).order(:vendor_name).to_a %>
+  <section class="rl-card vr-pending">
+    <div class="vr-pending__head">
+      <div>
+        <h2>Register an unregistered vendor</h2>
+        <p>Vendors added without a registration on your quotations. Choose one, then fill its registration form yourself or send it the registration link.</p>
+      </div>
+      <span class="vr-pending__count"><%= pending_vendors.size %></span>
+    </div>
+    <% if pending_vendors.any? %>
+      <div class="vr-pending__row">
+        <select id="vr-pending-select" class="form-select" aria-label="Unregistered vendor">
+          <% pending_vendors.each do |vendor| %>
+            <option value="<%= vendor.id %>"><%= vendor.display_name %> · <%= vendor.mobile_no %> · <%= vendor.quotation_proposals.map { |quotation| "QTN-#{quotation.id}" }.join(", ") %></option>
+          <% end %>
+        </select>
+        <%= form_with url: new_vendor_registration_path, method: :get, local: true, class: "vr-pending__form" do %>
+          <input type="hidden" name="provisional_id" data-vr-pending-id value="<%= pending_vendors.first.id %>">
+          <button type="submit" class="rl-btn rl-btn--primary"><%= app_icon(:registration, size: 16) %> Fill Registration Form</button>
+        <% end %>
+        <%= form_with url: registration_link_vendor_registrations_path, method: :post, local: true, class: "vr-pending__form" do %>
+          <input type="hidden" name="provisional_id" data-vr-pending-id value="<%= pending_vendors.first.id %>">
+          <button type="submit" class="rl-btn rl-btn--outline"><%= app_icon(:vendor, size: 16) %> Send / Copy Registration Link</button>
+        <% end %>
+      </div>
+    <% else %>
+      <p class="vr-pending__empty">No unregistered vendors on your quotations. Add one on a quotation (Above 10K) to register it here.</p>
+    <% end %>
+  </section>
+  <style>
+    .vr-pending { margin-bottom: 1rem; padding: 1rem 1.1rem; }
+    .vr-pending__head { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; margin-bottom: .8rem; }
+    .vr-pending__head h2 { margin: 0 0 .2rem; font-size: 1.02rem; font-weight: 800; color: var(--brand-deep, #0f5f52); }
+    .vr-pending__head p { margin: 0; font-size: .85rem; color: #5b6b7b; }
+    .vr-pending__count { min-width: 34px; height: 34px; display: inline-grid; place-items: center; border-radius: 999px; background: #fff4dc; color: #a36a00; font-weight: 800; }
+    .vr-pending__row { display: flex; flex-wrap: wrap; gap: .6rem; align-items: center; }
+    .vr-pending__row select { flex: 1 1 320px; min-height: 42px; border-radius: 10px; }
+    .vr-pending__form { margin: 0; }
+    .vr-pending__empty { margin: 0; color: #6b7c74; font-size: .88rem; }
+    @media (max-width: 640px) { .vr-pending__form, .vr-pending__form .rl-btn { width: 100%; } }
+  </style>
+  <script>
+    (() => {
+      const sync = () => {
+        const select = document.getElementById("vr-pending-select")
+        if (!select || select.dataset.ready === "true") return
+        select.dataset.ready = "true"
+        const apply = () => document.querySelectorAll("[data-vr-pending-id]").forEach((input) => { input.value = select.value })
+        select.addEventListener("change", apply)
+        apply()
+      }
+      if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", sync)
+      else sync()
+      document.addEventListener("turbo:load", sync)
+    })()
+  </script>
 
   <div class="rl-card" data-rlist>
     <%= render "shared/rlist_toolbar",

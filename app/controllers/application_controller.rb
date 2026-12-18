@@ -215,7 +215,9 @@ class ApplicationController < ActionController::Base
   end
 
   def vendor_registration_maker?
-    approval_form_maker?(["Vendor Registration"])
+    # Any employee login (with the menu right): registration now starts from the
+    # unregistered vendors of the maker's own quotations, approved by Finance.
+    admin_user? || current_employee_master.present?
   end
 
   # Any employee login (with the Quotation Proposal form menu right) may make a

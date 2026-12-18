@@ -3,4 +3,10 @@
   <%= link_to "Back", vendor_registrations_path, class: "app-back-link" %>
 </div>
 
-<%= render "form", vendor_registration: @vendor_registration %>
+<% if @provisional_source %>
+  <p class="app-section-note" style="margin: 0 0 .75rem;">
+    Registering <strong><%= @provisional_source.display_name %></strong> (<%= @provisional_source.mobile_no %>), added as an unregistered vendor on
+    <%= safe_join(@provisional_source.quotation_proposals.map { |quotation| "QTN-#{quotation.id}" }, ", ") %>. After saving it goes to Finance for approval.
+  </p>
+<% end %>
+<%= render "form", vendor_registration: @vendor_registration, lock_mobile_no: @provisional_source.present? %>

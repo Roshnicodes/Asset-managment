@@ -2,7 +2,7 @@ class VendorRegistrationsController < ApplicationController
   before_action :set_vendor_registration, only: %i[ show print edit update destroy ]
   before_action :ensure_vendor_owner_or_admin_view_access!, only: %i[show print]
   before_action :ensure_vendor_owner_access!, only: %i[edit update destroy]
-  before_action :authorize_vendor_registration_maker_access!, only: %i[index new create send_for_approval]
+  before_action :authorize_vendor_registration_maker_access!, only: %i[index new create send_for_approval registration_link]
   before_action :ensure_vendor_registration_change_allowed!, only: %i[edit update]
   before_action :ensure_vendor_registration_editable!, only: %i[edit update]
   before_action :set_current_stakeholder_category
@@ -109,11 +109,45 @@ class VendorRegistrationsController < ApplicationController
   end
 
   # GET /vendor_registrations/new
+  # Vendors are registered from the unregistered vendors added on quotations
+  # (?provisional_id=): the form opens with that vendor's name and mobile, and
+  # saving completes the same record. Only an admin opens an empty form.
   def new
+    @provisional_source = registrable_provisional_vendors.find_by(id: params[:provisional_id]) if params[:provisional_id].present?
+    unless @provisional_source || admin_user?
+      redirect_to vendor_registrations_path, alert: "Choose an unregistered vendor from your quotations to register it."
+      return
+    end
+
     @vendor_registration = VendorRegistration.new
+    if @provisional_source
+      @vendor_registration.assign_attributes(vendor_name: @provisional_source.vendor_name, firm_name: @provisional_source.firm_name,
+                                             mobile_no: @provisional_source.mobile_no, theme_ids: @provisional_source.theme_ids,
+                                             stakeholder_category_id: @provisional_source.stakeholder_category_id)
+    end
     @vendor_registration.stakeholder_category ||= @current_stakeholder_category if @current_stakeholder_category.present?
     load_form_collections
     @vendor_registration.vendor_bank_masters.build if @vendor_registration.vendor_bank_masters.empty?
+  end
+
+  # Sends the registration link (SMS) to an unregistered vendor of a quotation
+  # and opens the link page (copy / open / QR), so the maker can share it too.
+  def registration_link
+    vendor = registrable_provisional_vendors.find_by(id: params[:provisional_id])
+    unless vendor
+      redirect_to vendor_registrations_path, alert: "Choose an unregistered vendor from your quotations."
+      return
+    end
+
+    invitation = VendorRegistrationInvitation.where(vendor_registration: vendor).order(:created_at).last ||
+      VendorRegistrationInvitation.create!(mobile_no: vendor.mobile_no, vendor_registration: vendor, user: current_user,
+                                           stakeholder_category_id: vendor.stakeholder_category_id, status: "draft")
+    begin
+      invitation.send_registration_link!
+      redirect_to vendor_registration_invitation_path(invitation), notice: "Registration link sent to #{vendor.display_name} (#{vendor.mobile_no}). You can also copy it below."
+    rescue VendorRegistrationInvitation::SmsDeliveryError => error
+      redirect_to vendor_registration_invitation_path(invitation), alert: "SMS could not be sent (#{error.message}). Copy the link below and share it."
+    end
   end
 
   # GET /vendor_registrations/1/edit
@@ -126,9 +160,18 @@ class VendorRegistrationsController < ApplicationController
   def create
     permitted_params = vendor_registration_params
     enforce_current_stakeholder_category!(permitted_params)
-    # Registering a vendor already added to a quotation as unregistered (same
-    # mobile) completes that record, so the quotation keeps the same vendor.
-    @vendor_registration = provisional_vendor_for(permitted_params[:mobile_no]) || VendorRegistration.new
+    # Registering a vendor already added to a quotation as unregistered
+    # completes that record, so the quotation keeps the same vendor. Only an
+    # admin registers a vendor that is on no quotation.
+    source = registrable_provisional_vendors.find_by(id: params[:provisional_id]) if params[:provisional_id].present?
+    source ||= provisional_vendor_for(permitted_params[:mobile_no])
+    unless source || admin_user?
+      redirect_to vendor_registrations_path, alert: "Choose an unregistered vendor from your quotations to register it."
+      return
+    end
+    permitted_params[:mobile_no] = source.mobile_no if source
+    @provisional_source = source
+    @vendor_registration = source || VendorRegistration.new
     @vendor_registration.assign_attributes(permitted_params.except(:document_uploads))
     @vendor_registration.provisional = false
     @vendor_registration.incoming_document_files = permitted_params[:document_uploads]
@@ -210,6 +253,14 @@ class VendorRegistrationsController < ApplicationController
     # Approved vendors can be used by everyone, whichever maker or stakeholder
     # registered them, so they are listed and viewable for all logins.
     # Vendors still in approval stay with their maker and the approvers.
+    # Unregistered vendors on quotations that this login may register: those
+    # on its own quotations (an admin: all).
+    def registrable_provisional_vendors
+      scope = VendorRegistration.where(provisional: true).joins(:quotation_proposals).distinct
+      admin_user? ? scope : scope.where(quotation_proposals: { user_id: current_user.id })
+    end
+    helper_method :registrable_provisional_vendors
+
     def provisional_vendor_for(mobile_no)
       mobile = mobile_no.to_s.gsub(/\D/, "").last(10)
       return if mobile.blank?

@@ -10,7 +10,7 @@ class VendorRegistrationSinglePageTest < ActionDispatch::IntegrationTest
   test "the whole form is on one page without Next / Previous" do
     stakeholder = StakeholderCategory.create!(name: "Single Page Stakeholder")
     maker = EmployeeMaster.create!(name: "Single Maker", employee_code: "SP-MAKER", email_id: "sp.maker@example.com",
-                                   designation: "Maker", stakeholder_category: stakeholder, user_type: "User")
+                                   designation: "Maker", stakeholder_category: stakeholder, user_type: "Admin")
     MenuPermission.create!(stakeholder_category: stakeholder, designation: "Maker", menu_identifier: "vendor_registration", can_view: true)
     theme = Theme.create!(name: "Single Page Theme", stakeholder_category: stakeholder)
     channel = ApprovalChannel.new(approval_type: "Sequential", form_name: "Vendor Registration", stakeholder_category: stakeholder, theme: theme)

@@ -39,6 +39,8 @@
 <% form_options[:method] = form_method if form_method.present? %>
 <%= form_with(**form_options) do |form| %>
   <% approval_request = vendor_registration.approval_request %>
+  <%# Completing an unregistered vendor of a quotation (see VendorRegistrationsController#new). %>
+  <%= hidden_field_tag :provisional_id, @provisional_source.id if @provisional_source %>
   <% field_errors = ->(field_name) { vendor_registration.errors.full_messages_for(field_name) } %>
   <div class="app-form-card app-form-card-wide vendor-single-form">
     <div class="vendor-form-section vendor-page-1">

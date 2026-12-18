@@ -2,6 +2,9 @@ class VendorRegistrationInvitationsController < ApplicationController
   skip_before_action :authenticate_user!, only: %i[public_start public_lookup public_show send_otp verify_otp register]
   before_action :set_current_stakeholder_category, only: %i[new create]
   before_action :authorize_vendor_registration_maker_access!, only: %i[new create resend]
+  # A link to any mobile number is for an admin; makers send links to the
+  # unregistered vendors of their quotations (Vendor Registration page).
+  before_action :admin_only_free_invitation!, only: %i[new create]
   before_action :set_invitation, only: %i[show resend]
   before_action :set_public_invitation, only: %i[public_show send_otp verify_otp register]
   layout :layout_for_action
@@ -173,6 +176,12 @@ class VendorRegistrationInvitationsController < ApplicationController
       .where(mobile_no: mobile_no, vendor_registration_id: nil)
       .order(created_at: :desc)
       .first || VendorRegistrationInvitation.create!(mobile_no: mobile_no, status: "draft")
+  end
+
+  def admin_only_free_invitation!
+    return if admin_user?
+
+    redirect_to vendor_registrations_path, alert: "Send the registration link from the unregistered vendors of your quotations."
   end
 
   def authorize_vendor_registration_maker_access!

@@ -99,6 +99,7 @@ Rails.application.routes.draw do
     collection do
       get :list
       post :send_for_approval
+      post :registration_link
     end
   end
   resources :vendor_registration_invitations, only: %i[new create show] do
