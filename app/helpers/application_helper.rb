@@ -197,6 +197,8 @@ module ApplicationHelper
     
     employee = current_employee_master
     return false unless employee
+    return true if every_employee_menu?(identifier)
+    return true if ApplicationController::EVERY_EMPLOYEE_MENU_GROUPS.include?(identifier)
     
     # If User Type is User, check permissions (loaded once per request)
     return false if role_menu_permissions.empty? # By default, when new employee logs in, nothing is visible

@@ -21,10 +21,11 @@ class QuotationAnyMakerTest < ActionDispatch::IntegrationTest
     assert_response :success
   end
 
-  test "an employee without the form menu right still cannot" do
+  # Every employee is a maker now, also without an RBAC row.
+  test "an employee without the form menu right can make quotations too" do
     sign_in user_for(@without_menu)
     get new_quotation_proposal_url
-    assert_response :redirect
+    assert_response :success
   end
 
   test "the quotation's approval channel is chosen by its theme" do

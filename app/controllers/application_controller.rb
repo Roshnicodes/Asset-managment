@@ -70,6 +70,20 @@ class ApplicationController < ActionController::Base
   # the approval lock themselves, so edit/update is not admin-only there.
   OWNER_EDITABLE_CONTROLLERS = %w[quotation_proposals vendor_registrations].freeze
 
+  # Every employee can be a maker (quotation approval follows the theme's
+  # channel), so these menus are open to every employee without RBAC rows.
+  # Edit and delete stay admin-only (RBAC_ADMIN_ONLY_ACTIONS).
+  EVERY_EMPLOYEE_MENUS = %w[
+    lg_main lg_state lg_district lg_block
+    vendor_selection_criteria products product_varieties
+    vendor_registration vendor_registration_list
+    quotation_proposal_form quotation_proposal_list
+    banks assets
+  ].freeze
+  # Sidebar groups of those menus. Their record pages (show) are not opened
+  # to everyone: an employee opens their own records (own_record_view_request?).
+  EVERY_EMPLOYEE_MENU_GROUPS = %w[vendor_registration_main quotation_proposal_main].freeze
+
   # Changes to the importmap will invalidate the etag for HTML responses
   stale_when_importmap_changes
 
@@ -89,6 +103,7 @@ class ApplicationController < ActionController::Base
   helper_method :role_menu_permissions
   helper_method :role_menu_any_viewable?
   helper_method :role_menu_viewable?
+  helper_method :every_employee_menu?
 
   def current_employee_master
     return @current_employee_master if defined?(@current_employee_master)
@@ -119,6 +134,10 @@ class ApplicationController < ActionController::Base
       else
         []
       end
+  end
+
+  def every_employee_menu?(identifier)
+    current_employee_master.present? && EVERY_EMPLOYEE_MENUS.include?(identifier)
   end
 
   # true when any of the given menus is viewable for the role.
@@ -280,6 +299,7 @@ class ApplicationController < ActionController::Base
     end
 
     return if approval_assigned_record_view_request?
+    return if own_record_view_request?
     return if rbac_menu_access_allowed?(menu_identifier)
 
     redirect_to root_path, alert: "You are not authorized to access this page."
@@ -305,6 +325,24 @@ class ApplicationController < ActionController::Base
       approval_request_for_record(QuotationProposal, params[:id])&.approval_steps&.any? do |step|
         step.reached? && employee_matches_current_login?(step.employee_master)
       end || false
+    else
+      false
+    end
+  end
+
+  # A maker opens the quotations and vendor registrations they created, also
+  # without RBAC rows (every employee can be a maker).
+  def own_record_view_request?
+    return false unless current_employee_master
+
+    case controller_name
+    when "quotation_proposals"
+      action_name.in?(%w[show select_vendor]) && QuotationProposal.where(id: params[:id], user_id: current_user.id).exists?
+    when "vendor_registrations"
+      action_name.in?(%w[show print]) && VendorRegistration.where(id: params[:id], user_id: current_user.id).exists?
+    when "vendor_registration_invitations"
+      # set_invitation finds only the login's own invitations.
+      action_name == "show"
     else
       false
     end
@@ -365,6 +403,7 @@ class ApplicationController < ActionController::Base
 
     employee = current_employee_master
     return false unless employee
+    return true if every_employee_menu?(identifier)
 
     return false if role_menu_permissions.empty?
 

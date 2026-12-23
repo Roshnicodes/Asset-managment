@@ -1417,6 +1417,7 @@ class QuotationProposalsController < ApplicationController
 
     employee = current_employee_master
     return false unless employee
+    return true if every_employee_menu?(identifier)
 
     return false if role_menu_permissions.empty?
 

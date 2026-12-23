@@ -12,7 +12,7 @@ class DashboardTest < ActionDispatch::IntegrationTest
     @theme = Theme.create!(name: "Dashboard Theme", stakeholder_category: @stakeholder_category)
   end
 
-  test "a user with no work sees an empty task list and no maker actions" do
+  test "a user with no work sees an empty task list and the maker actions" do
     employee = create_employee("Dash Plain", "dash.plain@example.com", "DASH-PLAIN")
     sign_in User.find_by!(email: employee.email_id)
 
@@ -21,7 +21,9 @@ class DashboardTest < ActionDispatch::IntegrationTest
     assert_response :success
     assert_select ".dash-user strong", text: /Dash/
     assert_select ".dash-action-strip--done", text: /All caught up/
-    assert_select "a.dash-quick__tile", text: "Request for Proposal", count: 0
+    # Every employee is a maker.
+    assert_select "a.dash-quick__tile", text: "Request for Proposal"
+    assert_select "a.dash-quick__tile", text: "Register Vendor"
     assert_select "a.dash-quick__tile", text: "Procurement Settings", count: 0
   end
 
