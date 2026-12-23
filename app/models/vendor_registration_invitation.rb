@@ -12,6 +12,7 @@ class VendorRegistrationInvitation < ApplicationRecord
   validates :mobile_no, presence: true, format: { with: VendorRegistration::MOBILE_NO_FORMAT, message: "must be a valid 10-digit Indian mobile number starting with 6, 7, 8, or 9" }
   validates :token, presence: true, uniqueness: true
   validates :status, presence: true
+  validate :mobile_not_already_registered, on: :create
 
   before_validation :normalize_mobile_no
   before_validation :ensure_token
@@ -96,6 +97,14 @@ class VendorRegistrationInvitation < ApplicationRecord
   rescue StandardError => error
     Rails.logger.warn("Maker copy of vendor registration link failed for invitation #{id}: #{error.message}")
     :failed
+  end
+
+  # No new registration link for a mobile that is already a registered vendor.
+  def mobile_not_already_registered
+    return if vendor_registration_id.present? || mobile_no.blank?
+
+    vendor = VendorRegistration.registered.with_mobile(mobile_no).order(:id).first
+    errors.add(:mobile_no, "is already registered for #{vendor.display_name} (VEN-#{vendor.id.to_s.rjust(3, '0')})") if vendor
   end
 
   def normalize_mobile_no

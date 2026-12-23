@@ -154,7 +154,7 @@ class ProcurementRequirementsTest < ActionDispatch::IntegrationTest
 
     duplicate = build_vendor_registration(mobile_no: "9811000303")
     assert_not duplicate.valid?
-    assert_includes duplicate.errors[:mobile_no], "is already linked to another vendor registration"
+    assert duplicate.errors[:mobile_no].any? { |message| message.start_with?("is already registered for") }
   end
 
   # --- Point 7: an approved vendor updates their own details

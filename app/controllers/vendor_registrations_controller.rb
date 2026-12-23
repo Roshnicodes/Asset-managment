@@ -253,12 +253,7 @@ class VendorRegistrationsController < ApplicationController
     helper_method :registrable_provisional_vendors
 
     def provisional_vendor_for(mobile_no)
-      mobile = mobile_no.to_s.gsub(/\D/, "").last(10)
-      return if mobile.blank?
-
-      VendorRegistration.where(provisional: true)
-        .where("RIGHT(REGEXP_REPLACE(COALESCE(mobile_no, ''), '[^0-9]', '', 'g'), 10) = ?", mobile)
-        .order(:id).first
+      VendorRegistration.where(provisional: true).with_mobile(mobile_no).order(:id).first
     end
 
     def approved_vendor_ids

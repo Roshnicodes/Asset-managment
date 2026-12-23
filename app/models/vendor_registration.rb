@@ -43,7 +43,7 @@ class VendorRegistration < ApplicationRecord
   validates :pan_no, format: { with: PAN_NO_FORMAT, message: "must be a valid 10-character PAN number" }, allow_blank: true
   validates :email, format: { with: URI::MailTo::EMAIL_REGEXP, message: "must be a valid email address" }, allow_blank: true
   validates :mobile_no, format: { with: MOBILE_NO_FORMAT, message: "must be a valid 10-digit Indian mobile number starting with 6, 7, 8, or 9" }, allow_blank: true
-  validates :mobile_no, uniqueness: { message: "is already linked to another vendor registration" }, allow_blank: true
+  validate :not_a_duplicate_vendor
   validates :pin_no, format: { with: PIN_NO_FORMAT, message: "must be a valid 6-digit PIN code" }, allow_blank: true
   validate :gst_no_required_for_company
   validate :msme_details_required_if_applicable
@@ -63,10 +63,15 @@ class VendorRegistration < ApplicationRecord
   def registered_counterpart
     return unless provisional?
 
-    mobile = mobile_no.to_s.gsub(/\D/, "").last(10)
-    return if mobile.blank?
+    self.class.registered.with_mobile(mobile_no).where.not(id: id).order(:id).first
+  end
 
-    self.class.registered.where.not(id: id).where("RIGHT(REGEXP_REPLACE(COALESCE(mobile_no, ''), '[^0-9]', '', 'g'), 10) = ?", mobile).order(:id).first
+  # Vendors with the same mobile (last 10 digits, so +91 / 0 prefixes match).
+  def self.with_mobile(mobile_no)
+    mobile = mobile_no.to_s.gsub(/\D/, "").last(10)
+    return none if mobile.blank?
+
+    where("RIGHT(REGEXP_REPLACE(COALESCE(mobile_no, ''), '[^0-9]', '', 'g'), 10) = ?", mobile)
   end
 
   # A vendor added to a quotation up to 50K with only name, firm and mobile.
@@ -75,7 +80,7 @@ class VendorRegistration < ApplicationRecord
     raise ArgumentError, "Enter a valid 10-digit mobile number for #{vendor_name}." unless mobile.match?(MOBILE_NO_FORMAT)
     raise ArgumentError, "Enter the vendor name." if vendor_name.to_s.strip.blank?
 
-    existing = find_by(mobile_no: mobile)
+    existing = with_mobile(mobile).order(:id).first
     return existing if existing
 
     vendor = new(vendor_name: vendor_name.to_s.squish, firm_name: firm_name.to_s.squish.presence || vendor_name.to_s.squish,
@@ -160,8 +165,37 @@ class VendorRegistration < ApplicationRecord
     self.pan_no = pan_no.to_s.strip.upcase.presence
     self.email = email.to_s.strip.downcase.presence
     self.address = address.to_s.strip.presence
-    self.mobile_no = mobile_no.to_s.gsub(/\D/, "").presence
+    digits = mobile_no.to_s.gsub(/\D/, "")
+    digits = digits.last(10) if (digits.length == 12 && digits.start_with?("91")) || (digits.length == 11 && digits.start_with?("0"))
+    self.mobile_no = digits.presence
     self.pin_no = pin_no.to_s.gsub(/\D/, "").presence
+  end
+
+  # The same vendor is never registered twice: the mobile, PAN or GST of
+  # another registration is refused. Checked only when the value is new or
+  # changed, so older records already saved keep working.
+  def not_a_duplicate_vendor
+    others = self.class.where.not(id: id)
+
+    if mobile_no.present? && (new_record? || will_save_change_to_mobile_no?)
+      duplicate = others.with_mobile(mobile_no).order(:id).first
+      errors.add(:mobile_no, "is already registered for #{duplicate_label(duplicate)}") if duplicate
+    end
+
+    # Unregistered vendors have no PAN / GST, so only full registrations count.
+    if pan_no.present? && (new_record? || will_save_change_to_pan_no?)
+      duplicate = others.registered.where("UPPER(TRIM(pan_no)) = ?", pan_no.to_s.strip.upcase).order(:id).first
+      errors.add(:pan_no, "is already registered for #{duplicate_label(duplicate)}") if duplicate
+    end
+
+    if gst_no.present? && (new_record? || will_save_change_to_gst_no?)
+      duplicate = others.registered.where("UPPER(TRIM(gst_no)) = ?", gst_no.to_s.strip.upcase).order(:id).first
+      errors.add(:gst_no, "is already registered for #{duplicate_label(duplicate)}") if duplicate
+    end
+  end
+
+  def duplicate_label(vendor)
+    "#{vendor.display_name} (VEN-#{vendor.id.to_s.rjust(3, '0')})"
   end
 
   def clear_msme_details_unless_applicable

@@ -51,7 +51,7 @@ class VendorRegistrationInvitationsController < ApplicationController
 
   def public_lookup
     mobile_no = normalized_mobile_no(params[:mobile_no])
-    existing_registration = VendorRegistration.find_by(mobile_no: mobile_no)
+    existing_registration = VendorRegistration.with_mobile(mobile_no).order(:id).first
     @invitation = invitation_for_public_access(mobile_no, existing_registration)
 
     @invitation.send_new_otp!
@@ -100,7 +100,11 @@ class VendorRegistrationInvitationsController < ApplicationController
     # OTP-verified number for a new vendor and stays unchanged for an existing one.
     permitted_params = vendor_registration_params.except(:mobile_no)
     existing_vendor = @invitation.vendor_registration.present?
-    @vendor_registration = @invitation.vendor_registration || VendorRegistration.new
+    # A link to a mobile that is an unregistered vendor of a quotation completes
+    # that vendor, so it is not registered twice.
+    @vendor_registration = @invitation.vendor_registration ||
+      VendorRegistration.where(provisional: true).with_mobile(@invitation.mobile_no).order(:id).first ||
+      VendorRegistration.new
     @vendor_registration.assign_attributes(permitted_params.except(:document_uploads))
     @vendor_registration.user ||= @invitation.user
     # An existing registration keeps its registered number; a new one takes the

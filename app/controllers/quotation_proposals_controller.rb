@@ -1564,12 +1564,12 @@ class QuotationProposalsController < ApplicationController
       return "Mobile #{mobile} is entered for more than one unregistered vendor. Each vendor needs its own mobile number." if mobiles.include?(mobile)
       mobiles << mobile
 
-      registered = VendorRegistration.registered.find_by(mobile_no: mobile)
+      registered = VendorRegistration.registered.with_mobile(mobile).order(:id).first
       if registered
         return "Mobile #{mobile} already belongs to the registered vendor #{registered.display_name}. " \
                "Select that vendor from the Vendor List instead of adding it as unregistered."
       end
-      if row_id && (other = VendorRegistration.where(mobile_no: mobile).where.not(id: row_id).first)
+      if row_id && (other = VendorRegistration.with_mobile(mobile).where.not(id: row_id).first)
         return "Mobile #{mobile} already belongs to #{other.display_name}. Each vendor needs its own mobile number."
       end
     end
