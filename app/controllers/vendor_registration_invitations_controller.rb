@@ -23,6 +23,7 @@ class VendorRegistrationInvitationsController < ApplicationController
         redirect_to vendor_registration_invitation_path(@invitation), alert: error.message
       end
     else
+      flash.now[:alert] = @invitation.duplicate_message if @invitation.duplicate_message
       render :new, status: :unprocessable_entity
     end
   end
@@ -129,6 +130,7 @@ class VendorRegistrationInvitationsController < ApplicationController
       @registration_revised = existing_vendor
       render :success
     else
+      flash.now[:alert] = @vendor_registration.duplicate_message if @vendor_registration.duplicate_message
       load_form_collections
       @vendor_registration.vendor_bank_masters.build if @vendor_registration.vendor_bank_masters.empty?
       render :public_show, status: :unprocessable_entity

@@ -34,19 +34,24 @@ class NoDuplicateVendorTest < ActionDispatch::IntegrationTest
       post vendor_registrations_url, params: { vendor_registration: full_params("+91 98765 11111") }
     end
     assert_response :unprocessable_entity
-    assert_match "is already registered for", response.body
+    # Shown for a few seconds (auto-dismissing flash).
+    assert_select ".alert-danger[data-auto-dismiss-flash='true']", text: "Duplicate vendor: this vendor is already registered as #{@registered.duplicate_label} " \
+                                                                      "(same mobile number, status: Not sent for approval). A vendor can be registered only once."
+    assert_match "Mobile no is already registered (duplicate)", response.body
   end
 
   test "the blank form refuses the PAN or GST of a registered vendor" do
     assert_no_difference -> { VendorRegistration.count } do
       post vendor_registrations_url, params: { vendor_registration: full_params("9876522222", pan: "AAHCS1111F") }
     end
-    assert_match(/Pan no is already registered for/i, response.body)
+    assert_match(/Pan no is already registered \(duplicate\)/i, response.body)
+    assert_select ".alert-danger[data-auto-dismiss-flash='true']", text: /Duplicate vendor: .*\(same PAN,/
 
     assert_no_difference -> { VendorRegistration.count } do
       post vendor_registrations_url, params: { vendor_registration: full_params("9876522222", gst: "23AAHCS1111F1Z5") }
     end
-    assert_match(/Gst no is already registered for/i, response.body)
+    assert_match(/Gst no is already registered \(duplicate\)/i, response.body)
+    assert_select ".alert-danger[data-auto-dismiss-flash='true']", text: /Duplicate vendor: .*\(same GST,/
 
     assert_difference -> { VendorRegistration.count }, 1 do
       post vendor_registrations_url, params: { vendor_registration: full_params("9876522222") }
@@ -57,7 +62,7 @@ class NoDuplicateVendorTest < ActionDispatch::IntegrationTest
     assert_no_difference -> { VendorRegistrationInvitation.count } do
       post vendor_registration_invitations_url, params: { vendor_registration_invitation: { mobile_no: "09876511111" } }
     end
-    assert_match "is already registered for", response.body
+    assert_select ".alert-danger[data-auto-dismiss-flash='true']", text: /Duplicate vendor: mobile 9876511111 is already registered as #{Regexp.escape(@registered.duplicate_label)}.*No new registration link is needed/
   end
 
   test "a link registration to an unregistered vendor's mobile completes that vendor" do

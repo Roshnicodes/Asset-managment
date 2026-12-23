@@ -86,6 +86,9 @@ class VendorRegistrationInvitation < ApplicationRecord
     true
   end
 
+  # Set by the duplicate check; shown for a few seconds as a flash message.
+  attr_reader :duplicate_message
+
   private
 
   def send_maker_copy
@@ -103,8 +106,12 @@ class VendorRegistrationInvitation < ApplicationRecord
   def mobile_not_already_registered
     return if vendor_registration_id.present? || mobile_no.blank?
 
-    vendor = VendorRegistration.registered.with_mobile(mobile_no).order(:id).first
-    errors.add(:mobile_no, "is already registered for #{vendor.display_name} (VEN-#{vendor.id.to_s.rjust(3, '0')})") if vendor
+    @duplicate_vendor = VendorRegistration.registered.with_mobile(mobile_no).order(:id).first
+    return unless @duplicate_vendor
+
+    errors.add(:mobile_no, "is already registered (duplicate)")
+    @duplicate_message = "Duplicate vendor: mobile #{mobile_no} is already registered as #{@duplicate_vendor.duplicate_label} " \
+                         "(status: #{@duplicate_vendor.registration_status_label}). No new registration link is needed."
   end
 
   def normalize_mobile_no

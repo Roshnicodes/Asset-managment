@@ -90,6 +90,20 @@ class VendorRegistration < ApplicationRecord
     vendor
   end
 
+  def duplicate_label
+    "#{display_name} (VEN-#{id.to_s.rjust(3, '0')})"
+  end
+
+  # Shown with a duplicate: where that registration stands.
+  def registration_status_label
+    return "Unregistered (added on a quotation)" if provisional?
+
+    approval_request&.status.present? ? approval_request.status.humanize : "Not sent for approval"
+  end
+
+  # Set by the duplicate check; shown for a few seconds as a flash message.
+  attr_reader :duplicate_message
+
   def display_name
     vendor_name.presence || firm_name.presence || "Vendor Registration ##{id}"
   end
@@ -175,27 +189,37 @@ class VendorRegistration < ApplicationRecord
   # another registration is refused. Checked only when the value is new or
   # changed, so older records already saved keep working.
   def not_a_duplicate_vendor
+    @duplicate_vendor = nil
+    @duplicate_message = nil
+    @duplicate_fields = []
     others = self.class.where.not(id: id)
 
     if mobile_no.present? && (new_record? || will_save_change_to_mobile_no?)
-      duplicate = others.with_mobile(mobile_no).order(:id).first
-      errors.add(:mobile_no, "is already registered for #{duplicate_label(duplicate)}") if duplicate
+      flag_duplicate(:mobile_no, "mobile number", others.with_mobile(mobile_no).order(:id).first)
     end
 
     # Unregistered vendors have no PAN / GST, so only full registrations count.
     if pan_no.present? && (new_record? || will_save_change_to_pan_no?)
-      duplicate = others.registered.where("UPPER(TRIM(pan_no)) = ?", pan_no.to_s.strip.upcase).order(:id).first
-      errors.add(:pan_no, "is already registered for #{duplicate_label(duplicate)}") if duplicate
+      flag_duplicate(:pan_no, "PAN", others.registered.where("UPPER(TRIM(pan_no)) = ?", pan_no.to_s.strip.upcase).order(:id).first)
     end
 
     if gst_no.present? && (new_record? || will_save_change_to_gst_no?)
-      duplicate = others.registered.where("UPPER(TRIM(gst_no)) = ?", gst_no.to_s.strip.upcase).order(:id).first
-      errors.add(:gst_no, "is already registered for #{duplicate_label(duplicate)}") if duplicate
+      flag_duplicate(:gst_no, "GST", others.registered.where("UPPER(TRIM(gst_no)) = ?", gst_no.to_s.strip.upcase).order(:id).first)
     end
+
+    return unless @duplicate_vendor
+
+    @duplicate_message = "Duplicate vendor: this vendor is already registered as #{@duplicate_vendor.duplicate_label} " \
+                         "(same #{@duplicate_fields.to_sentence}, status: #{@duplicate_vendor.registration_status_label}). " \
+                         "A vendor can be registered only once."
   end
 
-  def duplicate_label(vendor)
-    "#{vendor.display_name} (VEN-#{vendor.id.to_s.rjust(3, '0')})"
+  def flag_duplicate(field, label, vendor)
+    return unless vendor
+
+    @duplicate_vendor ||= vendor
+    @duplicate_fields << label
+    errors.add(field, "is already registered (duplicate)")
   end
 
   def clear_msme_details_unless_applicable

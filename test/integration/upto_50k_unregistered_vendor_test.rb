@@ -147,7 +147,8 @@ class Upto50kUnregisteredVendorTest < ActionDispatch::IntegrationTest
       ])
     end
     assert_response :unprocessable_entity
-    assert_match "already belongs to the registered vendor #{registered.display_name}", response.body
+    assert_match "Duplicate vendor: mobile", response.body
+    assert_match "is already registered as #{registered.display_name}", response.body
     assert_match 'value="New Traders"', response.body
     assert_match 'value="9876500021"', response.body
   end

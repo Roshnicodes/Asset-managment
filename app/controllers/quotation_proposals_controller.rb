@@ -1566,11 +1566,11 @@ class QuotationProposalsController < ApplicationController
 
       registered = VendorRegistration.registered.with_mobile(mobile).order(:id).first
       if registered
-        return "Mobile #{mobile} already belongs to the registered vendor #{registered.display_name}. " \
-               "Select that vendor from the Vendor List instead of adding it as unregistered."
+        return "Duplicate vendor: mobile #{mobile} is already registered as #{registered.duplicate_label} " \
+               "(#{registered.registration_status_label}). Select that vendor from the Vendor List instead of adding it again."
       end
       if row_id && (other = VendorRegistration.with_mobile(mobile).where.not(id: row_id).first)
-        return "Mobile #{mobile} already belongs to #{other.display_name}. Each vendor needs its own mobile number."
+        return "Duplicate vendor: mobile #{mobile} already belongs to #{other.duplicate_label}. Each vendor needs its own mobile number."
       end
     end
 

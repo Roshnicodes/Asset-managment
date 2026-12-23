@@ -177,6 +177,7 @@ class VendorRegistrationsController < ApplicationController
         format.json { render :show, status: :created, location: @vendor_registration }
       else
         load_form_collections
+        flash.now[:alert] = @vendor_registration.duplicate_message if @vendor_registration.duplicate_message
         format.html { render :new, status: :unprocessable_entity }
         format.json { render json: @vendor_registration.errors, status: :unprocessable_entity }
       end
@@ -204,6 +205,7 @@ class VendorRegistrationsController < ApplicationController
         format.json { render :show, status: :ok, location: @vendor_registration }
       else
         load_form_collections
+        flash.now[:alert] = @vendor_registration.duplicate_message if @vendor_registration.duplicate_message
         format.html { render :edit, status: :unprocessable_entity }
         format.json { render json: @vendor_registration.errors, status: :unprocessable_entity }
       end
