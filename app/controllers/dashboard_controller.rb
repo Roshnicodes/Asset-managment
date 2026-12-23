@@ -144,13 +144,10 @@ class DashboardController < ApplicationController
   def build_quick_actions
     actions = []
     actions << { label: "Request for Proposal", path: new_quotation_proposal_path, icon: :document, tone: "green" } if quotation_maker?
-    # Makers register the unregistered vendors of their quotations from the
-    # Vendor Registration page; a blank form / free link is for an admin.
-    if vendor_maker? && @admin
+    if vendor_maker?
       actions << { label: "Add Vendor", path: new_vendor_registration_path, icon: :people, tone: "blue" }
       actions << { label: "Send Registration Link", path: new_vendor_registration_invitation_path, icon: :vendor, tone: "purple" }
-    elsif vendor_maker?
-      actions << { label: "Register Vendor", path: vendor_registrations_path, icon: :people, tone: "blue" }
+      actions << { label: "Unregistered Vendors", path: vendor_registrations_path(tab: "unregistered"), icon: :people, tone: "amber" }
     end
     actions << { label: "My Approvals", path: approval_requests_path(status: "pending"), icon: :approval, tone: "amber" } if @admin || current_approval_employee_ids.any?
     actions << { label: "Finance Queue", path: payment_advice_quotation_proposals_path, icon: :bank, tone: "teal" } if finance_queue_access?

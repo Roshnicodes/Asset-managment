@@ -1,8 +1,8 @@
 require "test_helper"
 
-# Makers register vendors only from the unregistered vendors of their own
-# quotations (fill the form or send / copy the link); a blank form and a link
-# to any mobile stay with the admin.
+# The Vendor Registration page has three tabs: the blank registration form,
+# a registration link to any mobile, and the unregistered vendors of the
+# maker's quotations (fill the form or send / copy the link).
 class RegisterFromQuotationVendorTest < ActionDispatch::IntegrationTest
   include Devise::Test::IntegrationHelpers
 
@@ -31,20 +31,41 @@ class RegisterFromQuotationVendorTest < ActionDispatch::IntegrationTest
     @theirs = quotation_with_unregistered(user_for(@other), "Shyam Traders", "9876506666")
   end
 
-  test "a maker sees only the unregistered vendors of their quotations, and no blank form" do
+  test "a maker sees the three tabs and only the unregistered vendors of their quotations" do
     sign_in user_for(@maker)
     get vendor_registrations_url
     assert_response :success
-    assert_select "#vr-pending-select option", count: 1
-    assert_select "#vr-pending-select option", text: /Ramu Traders · 9876505555 · QTN-#{@mine[:quotation].id}/
-    assert_no_match "+ Add Vendor Registration", response.body
+    assert_select ".vr-tabs a.vr-tab[href='#{new_vendor_registration_path}']", text: /Registration Form/
+    assert_select ".vr-tabs a.vr-tab[href='#{new_vendor_registration_invitation_path}']", text: /Send Registration Link/
+    assert_select ".vr-tabs a.vr-tab[href='#{vendor_registrations_path(tab: "unregistered")}']", text: /Unregistered Vendors\s*1/
+    assert_select ".vr-pending__item", count: 0, message: "list opens from the tab"
 
+    get vendor_registrations_url(tab: "unregistered")
+    assert_select ".vr-tab.is-active", text: /Unregistered Vendors/
+    assert_select ".vr-pending__item", count: 1
+    assert_select ".vr-pending__item", text: /Ramu Traders.*9876505555.*QTN-#{@mine[:quotation].id}/m
+    assert_select ".vr-pending__item a[href='#{new_vendor_registration_path(provisional_id: @mine[:vendor].id)}']", text: /Register/
+    assert_select ".vr-pending__item form[action='#{registration_link_vendor_registrations_path}'] input[name=provisional_id][value='#{@mine[:vendor].id}']"
+
+    # The blank form and the free link are open to makers again.
     get new_vendor_registration_url
-    assert_redirected_to vendor_registrations_path
-    get new_vendor_registration_url(provisional_id: @theirs[:vendor].id)
-    assert_redirected_to vendor_registrations_path, "another maker's vendor"
+    assert_response :success
     get new_vendor_registration_invitation_url
-    assert_redirected_to vendor_registrations_path
+    assert_response :success
+    # Another maker's unregistered vendor does not prefill the form.
+    get new_vendor_registration_url(provisional_id: @theirs[:vendor].id)
+    assert_response :success
+    assert_select "input[name=provisional_id]", count: 0
+  end
+
+  test "a maker registers a vendor from the blank form" do
+    sign_in user_for(@maker)
+    assert_difference -> { VendorRegistration.count }, 1 do
+      post vendor_registrations_url, params: { vendor_registration: full_params("9876507777") }
+    end
+    vendor = VendorRegistration.order(:id).last
+    assert_equal "9876507777", vendor.mobile_no
+    assert_not vendor.provisional?
   end
 
   test "filling the form completes the same vendor; the quotation keeps it" do
@@ -64,8 +85,8 @@ class RegisterFromQuotationVendorTest < ActionDispatch::IntegrationTest
     assert_equal vendor.id, @mine[:quotation].reload.selected_vendor_registration_id
     assert_not @mine[:quotation].selected_vendor_needs_registration_link?
 
-    get vendor_registrations_url
-    assert_select "#vr-pending-select", count: 0
+    get vendor_registrations_url(tab: "unregistered")
+    assert_select ".vr-pending__item", count: 0
   end
 
   test "send / copy registration link opens the link page" do
@@ -88,9 +109,8 @@ class RegisterFromQuotationVendorTest < ActionDispatch::IntegrationTest
     assert_response :success
     get new_vendor_registration_invitation_url
     assert_response :success
-    get vendor_registrations_url
-    assert_match "+ Add Vendor Registration", response.body
-    assert_select "#vr-pending-select option", count: 2
+    get vendor_registrations_url(tab: "unregistered")
+    assert_select ".vr-pending__item", count: 2
   end
 
   private

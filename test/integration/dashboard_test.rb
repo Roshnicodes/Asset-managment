@@ -23,7 +23,8 @@ class DashboardTest < ActionDispatch::IntegrationTest
     assert_select ".dash-action-strip--done", text: /All caught up/
     # Every employee is a maker.
     assert_select "a.dash-quick__tile", text: "Request for Proposal"
-    assert_select "a.dash-quick__tile", text: "Register Vendor"
+    assert_select "a.dash-quick__tile", text: "Add Vendor"
+    assert_select "a.dash-quick__tile", text: "Unregistered Vendors"
     assert_select "a.dash-quick__tile", text: "Procurement Settings", count: 0
   end
 

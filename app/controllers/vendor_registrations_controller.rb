@@ -109,15 +109,11 @@ class VendorRegistrationsController < ApplicationController
   end
 
   # GET /vendor_registrations/new
-  # Vendors are registered from the unregistered vendors added on quotations
-  # (?provisional_id=): the form opens with that vendor's name and mobile, and
-  # saving completes the same record. Only an admin opens an empty form.
+  # An unregistered vendor of a quotation (?provisional_id=) opens the form
+  # with that vendor's name and mobile, and saving completes the same record.
+  # Without it the form is blank.
   def new
     @provisional_source = registrable_provisional_vendors.find_by(id: params[:provisional_id]) if params[:provisional_id].present?
-    unless @provisional_source || admin_user?
-      redirect_to vendor_registrations_path, alert: "Choose an unregistered vendor from your quotations to register it."
-      return
-    end
 
     @vendor_registration = VendorRegistration.new
     if @provisional_source
@@ -161,14 +157,9 @@ class VendorRegistrationsController < ApplicationController
     permitted_params = vendor_registration_params
     enforce_current_stakeholder_category!(permitted_params)
     # Registering a vendor already added to a quotation as unregistered
-    # completes that record, so the quotation keeps the same vendor. Only an
-    # admin registers a vendor that is on no quotation.
+    # completes that record, so the quotation keeps the same vendor.
     source = registrable_provisional_vendors.find_by(id: params[:provisional_id]) if params[:provisional_id].present?
     source ||= provisional_vendor_for(permitted_params[:mobile_no])
-    unless source || admin_user?
-      redirect_to vendor_registrations_path, alert: "Choose an unregistered vendor from your quotations to register it."
-      return
-    end
     permitted_params[:mobile_no] = source.mobile_no if source
     @provisional_source = source
     @vendor_registration = source || VendorRegistration.new
